@@ -47,8 +47,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         restoreHistory()
         buildScreen()
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 10)
+        } else {
+            startWakeService()
+        }
+    }
+
+    private fun startWakeService() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        val intent = Intent(this, JarvisWakeService::class.java)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent)
+            else startService(intent)
+            prefs.edit().putBoolean("wake_service_enabled", true).apply()
+        } catch (_: Exception) {
+            status.text = "VOICE SERVICE UNAVAILABLE"
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val command = intent.getStringExtra(JarvisWakeService.EXTRA_COMMAND)
+        if (!command.isNullOrBlank()) {
+            messageInput.setText(command)
+            sendMessage()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 10 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startWakeService()
+        } else if (requestCode == 10) {
+            status.text = "MICROPHONE PERMISSION REQUIRED"
+        }
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
@@ -199,9 +233,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         send = iconButton("➤", "Отправить")
         send.setOnClickListener { sendMessage() }
         composer.addView(send, LinearLayout.LayoutParams(dp(48), dp(50)).apply { setMargins(dp(5), 0, 0, 0) })
-        val mic = iconButton("🎙", "Голосовой ввод")
-        mic.setOnClickListener { listenOnce() }
-        composer.addView(mic, LinearLayout.LayoutParams(dp(48), dp(50)).apply { setMargins(dp(5), 0, 0, 0) })
         chatPage.addView(composer)
         pages.addView(chatPage, FrameLayout.LayoutParams(-1, -1))
         root.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
