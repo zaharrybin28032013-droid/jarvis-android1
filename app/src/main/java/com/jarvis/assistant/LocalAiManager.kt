@@ -66,6 +66,13 @@ object LocalAiManager {
 
         onProgress("Запускаю локальный движок...")
         val activeEngine = engine ?: AiChat.getInferenceEngine(app).also { engine = it }
+        // A previous failed model load leaves the native engine in Error state.
+        // Reset it before retrying instead of reporting the old (often empty) exception.
+        if (activeEngine.state.value is InferenceEngine.State.Error) {
+            onProgress("Восстанавливаю локальный движок после предыдущей ошибки...")
+            activeEngine.cleanUp()
+            loadedPath = null
+        }
         waitForNativeEngine(activeEngine)
         if (loadedPath != model.absolutePath ||
             activeEngine.state.value !is InferenceEngine.State.ModelReady
@@ -97,9 +104,16 @@ object LocalAiManager {
         while (System.currentTimeMillis() < deadline) {
             when (val state = activeEngine.state.value) {
                 is InferenceEngine.State.Initialized -> return
-                is InferenceEngine.State.Error -> throw IllegalStateException(
-                    "Ошибка запуска локального движка: ${state.exception.message}", state.exception
-                )
+                is InferenceEngine.State.Error -> {
+                    val cause = state.exception
+                    val details = cause.message?.takeIf { it.isNotBlank() }
+                        ?: cause.cause?.message?.takeIf { it.isNotBlank() }
+                        ?: cause.javaClass.simpleName
+                    throw IllegalStateException(
+                        "Локальный движок завершился с ошибкой ($details). Закрой и снова открой JARVIS; если ошибка повторится, пришли этот текст.",
+                        cause
+                    )
+                }
                 else -> Thread.sleep(150)
             }
         }
