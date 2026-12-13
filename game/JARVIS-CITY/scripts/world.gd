@@ -7,7 +7,10 @@ var _traffic: Array[Dictionary] = []
 var _pedestrians: Array[Dictionary] = []
 var _simulation_time := 0.0
 var _npc_tick := 0.0
-const NPC_UPDATE_STEP := 0.1
+var money := 0
+var wanted_level := 0
+var _wanted_decay := 0.0
+const NPC_UPDATE_STEP := 0.033
 const WORLD_DRAW_DISTANCE := 210.0
 
 const CITY_LIMIT := 240.0
@@ -15,18 +18,31 @@ const ROAD_STEP := 48.0
 const BUILDING_WIDTH := 18.0
 
 func _ready() -> void:
+    add_to_group("city_world")
     randomize()
     _setup_lighting()
     _build_city()
     _spawn_traffic()
     _spawn_pedestrians()
+    _spawn_police()
 
 func _process(delta: float) -> void:
     _simulation_time += delta
+    _wanted_decay += delta
+    if wanted_level > 0 and _wanted_decay >= 35.0:
+        wanted_level -= 1
+        _wanted_decay = 0.0
     for car in _traffic:
         var node: Node3D = car["node"]
         var axis: int = car["axis"]
         var speed: float = car["speed"]
+        if car.has("wheels"):
+            for wheel in car["wheels"]:
+                (wheel as Node3D).rotation.x += speed * delta * 2.2
+        if car.has("siren"):
+            var siren: MeshInstance3D = car["siren"]
+            siren.visible = int(_simulation_time * 5.0) % 2 == 0
+        node.position.y = sin(_simulation_time * 3.0 + float(car["phase"])) * 0.025
         if axis == 0:
             node.position.x += speed * delta
             if node.position.x > CITY_LIMIT:
@@ -270,7 +286,19 @@ func _spawn_car(pos: Vector3, axis: int, speed: float, color: Color) -> void:
     for side in [-1.0, 1.0]:
         _car_box(car, Vector3(0.16, 0.2, 0.12), Vector3(2.22, 0.82, side * 0.62), Color(1.0, 0.82, 0.48))
         _car_box(car, Vector3(0.12, 0.18, 0.12), Vector3(-2.22, 0.82, side * 0.62), Color(0.9, 0.045, 0.025))
-    _traffic.append({"node": car, "axis": axis, "speed": speed})
+    var car_collider := StaticBody3D.new()
+    var car_shape := CollisionShape3D.new()
+    var car_box_shape := BoxShape3D.new()
+    car_box_shape.size = Vector3(4.5, 1.65, 2.05)
+    car_shape.shape = car_box_shape
+    car_shape.position.y = 0.9
+    car_collider.add_child(car_shape)
+    car.add_child(car_collider)
+    var wheel_nodes: Array[Node3D] = []
+    for child in car.get_children():
+        if child is MeshInstance3D and child.mesh is CylinderMesh:
+            wheel_nodes.append(child)
+    _traffic.append({"node": car, "axis": axis, "speed": speed, "wheels": wheel_nodes, "phase": randf_range(0.0, 6.0)})
 
 func _spawn_traffic() -> void:
     var paints: Array[Color] = [Color(0.72, 0.08, 0.055), Color(0.08, 0.2, 0.72), Color(0.78, 0.79, 0.8), Color(0.08, 0.09, 0.11), Color(0.72, 0.55, 0.12), Color(0.12, 0.42, 0.28)]
@@ -326,9 +354,64 @@ func _spawn_pedestrian(pos: Vector3, color: Color) -> void:
     right_arm.position = Vector3(0.36, 1.27, 0)
     person.add_child(right_arm)
     _person_part(right_arm, arm_mesh, Vector3(0, -0.28, 0), color)
+    # Eyes, brows, nose and mouth make each pedestrian read as a person at close range.
+    var eye_mesh := SphereMesh.new()
+    eye_mesh.radius = 0.035
+    eye_mesh.height = 0.07
+    var eye_mat := _material(Color(0.025, 0.035, 0.045), 0.05, 0.3)
+    for eye_x in [-0.075, 0.075]:
+        var eye := _person_part(person, eye_mesh, Vector3(eye_x, 1.76, 0.19), Color(0.025, 0.035, 0.045))
+        eye.material_override = eye_mat
+    _person_part(person, SphereMesh.new(), Vector3(0, 1.68, 0.215), Color(0.55, 0.34, 0.25)).scale = Vector3(0.07, 0.09, 0.06)
+    _person_part(person, BoxMesh.new(), Vector3(0, 1.61, 0.205), Color(0.25, 0.07, 0.06)).scale = Vector3(0.12, 0.018, 0.025)
     var direction := Vector3(1, 0, 0) if randi() % 2 == 0 else Vector3(-1, 0, 0)
     person.rotation.y = 0.0 if direction.x > 0 else PI
+    person.add_to_group("pedestrians")
+    var person_collider := StaticBody3D.new()
+    var person_shape_node := CollisionShape3D.new()
+    var person_shape := CapsuleShape3D.new()
+    person_shape.radius = 0.34
+    person_shape.height = 1.85
+    person_shape_node.shape = person_shape
+    person_shape_node.position.y = 0.92
+    person_collider.add_child(person_shape_node)
+    person.add_child(person_collider)
     _pedestrians.append({"node": person, "start": pos, "direction": direction, "speed": randf_range(0.65, 1.25), "phase": randf_range(0.0, 6.0), "left_leg": left_leg, "right_leg": right_leg, "left_arm": left_arm, "right_arm": right_arm})
+
+func attack_nearby_pedestrian(origin: Vector3, forward: Vector3) -> bool:
+    var best: Dictionary = {}
+    var best_distance := 2.25
+    for person_data in _pedestrians:
+        var person_node: Node3D = person_data["node"]
+        if not is_instance_valid(person_node):
+            continue
+        var offset := person_node.global_position - origin
+        var distance := offset.length()
+        if distance < best_distance and offset.normalized().dot(forward.normalized()) > 0.05:
+            best_distance = distance
+            best = person_data
+    if best.is_empty():
+        return false
+    var victim: Node3D = best["node"]
+    _pedestrians.erase(best)
+    money += randi_range(1, 10)
+    wanted_level = mini(5, wanted_level + 1)
+    _wanted_decay = 0.0
+    victim.queue_free()
+    return true
+
+func _spawn_police() -> void:
+    var police_paint := Color(0.035, 0.055, 0.09)
+    _spawn_car(Vector3(-CITY_LIMIT + 25.0, 0.0, 3.0), 0, 8.5, police_paint)
+    var police: Node3D = _traffic[_traffic.size() - 1]["node"]
+    var lightbar := MeshInstance3D.new()
+    var bar_mesh := BoxMesh.new()
+    bar_mesh.size = Vector3(0.75, 0.16, 0.34)
+    lightbar.mesh = bar_mesh
+    lightbar.position = Vector3(-0.15, 1.83, 0)
+    lightbar.material_override = _material(Color(0.1, 0.25, 1.0), 0.2, 0.2)
+    police.add_child(lightbar)
+    _traffic[_traffic.size() - 1]["siren"] = lightbar
 
 func _spawn_pedestrians() -> void:
     var clothes: Array[Color] = [Color(0.12, 0.28, 0.68), Color(0.55, 0.12, 0.1), Color(0.12, 0.42, 0.28), Color(0.3, 0.3, 0.34), Color(0.68, 0.42, 0.12)]
