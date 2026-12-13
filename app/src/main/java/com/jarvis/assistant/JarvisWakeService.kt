@@ -13,6 +13,11 @@ import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 class JarvisWakeService : Service() {
@@ -20,10 +25,20 @@ class JarvisWakeService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var stopping = false
     private var commandStage = false
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
+        tts = TextToSpeech(applicationContext) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.language = Locale("ru", "RU")
+                tts?.setSpeechRate(0.92f)
+                tts?.setPitch(0.92f)
+            }
+        }
         startForeground(NOTIFICATION_ID, notification("Ожидаю слово «Джарвис»"))
         listenAgain(350)
     }
@@ -56,9 +71,8 @@ class JarvisWakeService : Service() {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
-                        val wasCommand = commandStage
-                        commandStage = false
-                        listenAgain(if (wasCommand) 500 else 900)
+                        // Ошибки тишины/короткой паузы не должны сбрасывать ожидание команды.
+                        listenAgain(if (commandStage) 500 else 900)
                     }
                     override fun onResults(results: android.os.Bundle?) {
                         val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -88,6 +102,7 @@ class JarvisWakeService : Service() {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                    // Завершать фразу команды только после двух секунд тишины.
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 500L)
@@ -101,16 +116,70 @@ class JarvisWakeService : Service() {
     }
 
     private fun deliverCommand(command: String) {
-        updateNotification("Команда распознана")
-        val open = Intent(this, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            putExtra(EXTRA_COMMAND, command)
-        }
-        try { startActivity(open) } catch (_: Exception) {
-            updateNotification("Не удалось открыть JARVIS для выполнения команды")
-        }
         commandStage = false
-        listenAgain(1800)
+        updateNotification("Команда: $command")
+        // Не пытаемся открывать Activity из фона: Android часто блокирует такой запуск.
+        // Отвечаем непосредственно из foreground service.
+        Thread {
+            val reply = getLocalReply(command) ?: getServerReply(command)
+                ?: "Я услышал: $command. Чтобы выполнить эту команду, откройте приложение JARVIS."
+            handler.post {
+                updateNotification(reply.take(100))
+                speakReply(reply)
+                listenAgain(900)
+            }
+        }.start()
+    }
+
+    private fun getLocalReply(input: String): String? {
+        val c = input.lowercase(Locale.ROOT).replace("ё", "е").trim()
+        return when {
+            c in listOf("привет", "как дела", "ты здесь", "ты меня слышишь") ->
+                "На связи. Слушаю вашу команду."
+            c.contains("который час") || c == "время" ->
+                "Сейчас " + java.text.SimpleDateFormat("HH:mm", Locale("ru", "RU")).format(java.util.Date())
+            c.contains("сколько зарядки") || c.contains("уровень батареи") -> {
+                val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                if (level >= 0) "Заряд батареи $level процентов." else "Не удалось определить заряд батареи."
+            }
+            else -> null
+        }
+    }
+
+    private fun getServerReply(command: String): String? {
+        val prefs = getSharedPreferences("jarvis_v2", MODE_PRIVATE)
+        val endpoint = prefs.getString("endpoint", "").orEmpty().trim()
+        if (endpoint.isBlank()) return null
+        val token = prefs.getString("token", "").orEmpty().trim()
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 12000
+                readTimeout = 30000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                if (token.isNotBlank()) setRequestProperty("X-Jarvis-Token", token)
+            }
+            val messages = JSONArray().put(JSONObject().put("role", "user").put("content", command))
+            connection.outputStream.use {
+                it.write(JSONObject().put("messages", messages).toString().toByteArray(Charsets.UTF_8))
+            }
+            if (connection.responseCode !in 200..299) return null
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            JSONObject(body).optString("reply").trim().takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    private fun speakReply(reply: String) {
+        if (ttsReady) {
+            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_background_reply")
+        }
     }
 
     private fun createChannel() {
@@ -150,6 +219,8 @@ class JarvisWakeService : Service() {
         getSharedPreferences("jarvis_v2", MODE_PRIVATE).edit().putBoolean("wake_service_enabled", false).apply()
         handler.removeCallbacksAndMessages(null)
         releaseRecognizer()
+        try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
+        tts = null
         super.onDestroy()
     }
 
