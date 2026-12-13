@@ -264,6 +264,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         addBubble("user", text)
         history.add("user" to text)
         while (history.size > 16) history.removeAt(0)
+
+        // Базовые команды выполняются на самом телефоне и не требуют Groq или интернета.
+        if (runOfflineCommand(text)) return
+
         if (endpoint.isBlank()) {
             addBubble("assistant", "Groq ещё не подключён. Нажми ⚙ и укажи адрес защищённого сервера. API-ключ нельзя хранить в APK.")
             status.text = "GROQ NOT CONNECTED"
@@ -310,6 +314,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 runOnUiThread { send.isEnabled = true }
             }
         }
+    }
+
+    private fun runOfflineCommand(input: String): Boolean {
+        val command = input.lowercase(Locale.ROOT)
+            .replace("ё", "е")
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+        when {
+            command in listOf("привет", "привет джарвис", "здравствуй джарвис", "доброе утро джарвис") -> {
+                speak("Здравствуйте. Я на связи. Системы готовы к работе.")
+            }
+            command.contains("открой карты") || command.contains("запусти карты") ||
+                command.contains("открой яндекс карты") || command == "карты" -> {
+                speak("Открываю карты.")
+                launchMaps()
+            }
+            command.contains("открой музыку") || command.contains("запусти музыку") ||
+                command.contains("открой вк музыку") || command == "музыка" -> {
+                speak("Открываю музыку.")
+                launchMusic()
+            }
+            command.contains("открой камеру") || command.contains("запусти камеру") ||
+                command == "камера" -> {
+                speak("Запускаю камеру.")
+                launchCamera()
+            }
+            command.contains("который час") || command.contains("сколько времени") ||
+                command == "время" -> sayTime()
+            command.contains("открой настройки") || command == "настройки телефона" -> {
+                speak("Открываю настройки телефона.")
+                try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
+                catch (_: Exception) { speak("Не удалось открыть настройки.") }
+            }
+            command.contains("открой youtube") || command.contains("открой ютуб") -> {
+                speak("Открываю YouTube.")
+                try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://m.youtube.com"))) }
+                catch (_: Exception) { speak("Не удалось открыть YouTube.") }
+            }
+            else -> return false
+        }
+        status.text = "SYSTEM ONLINE  •  OFFLINE COMMAND"
+        return true
     }
 
     private fun connectionSettings() {
@@ -423,8 +471,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val russianVoices = tts.voices?.filter {
                     it.locale.language == "ru" && (it.locale.country.isEmpty() || it.locale.country == "RU")
                 }.orEmpty()
+                // Сначала выбираем качественный голос, которому не нужен интернет.
                 val bestVoice = russianVoices.maxByOrNull {
-                    it.quality * 10 + if (it.isNetworkConnectionRequired) 1 else 0
+                    it.quality * 10 - if (it.isNetworkConnectionRequired) 100 else 0
                 }
                 if (bestVoice != null) tts.voice = bestVoice
                 tts.setSpeechRate(0.92f)
