@@ -3,6 +3,7 @@ extends Node3D
 var _window_material: StandardMaterial3D
 var _lamp_material: StandardMaterial3D
 var _glass_material: StandardMaterial3D
+var _surface_texture: NoiseTexture2D
 var _traffic: Array[Dictionary] = []
 var _pedestrians: Array[Dictionary] = []
 var _simulation_time := 0.0
@@ -109,6 +110,23 @@ func _setup_lighting() -> void:
     sun.directional_shadow_max_distance = 48.0
     add_child(sun)
 
+    # Small seamless noise map gives the world the grainy, low-resolution texture feel of early 3D games.
+    var surface_noise := FastNoiseLite.new()
+    surface_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    surface_noise.frequency = 0.075
+    surface_noise.fractal_octaves = 2
+    _surface_texture = NoiseTexture2D.new()
+    _surface_texture.width = 64
+    _surface_texture.height = 64
+    _surface_texture.seamless = true
+    _surface_texture.generate_mipmaps = true
+    _surface_texture.noise = surface_noise
+    var surface_ramp := Gradient.new()
+    surface_ramp.colors = PackedColorArray([Color(0.72, 0.72, 0.72), Color(1.0, 1.0, 1.0)])
+    var surface_ramp_texture := GradientTexture1D.new()
+    surface_ramp_texture.gradient = surface_ramp
+    _surface_texture.color_ramp = surface_ramp_texture
+
     _window_material = StandardMaterial3D.new()
     _window_material.albedo_color = Color(0.035, 0.13, 0.2)
     _window_material.metallic = 0.58
@@ -131,6 +149,7 @@ func _setup_lighting() -> void:
 func _material(color: Color, metallic: float = 0.0, roughness: float = 0.78) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
     m.albedo_color = color
+    m.albedo_texture = _surface_texture
     m.metallic = metallic
     m.roughness = roughness
     return m
