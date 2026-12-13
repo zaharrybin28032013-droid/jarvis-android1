@@ -61,13 +61,17 @@ func _process(delta: float) -> void:
         var node: Node3D = person["node"]
         var direction: Vector3 = person["direction"]
         node.position += direction * float(person["speed"]) * npc_delta
-        var phase: float = float(person["phase"]) + npc_delta * 7.0
+        var phase: float = float(person["phase"]) + npc_delta * 8.2
         person["phase"] = phase
-        var swing := sin(phase) * 0.42
+        # Chunky, readable early-2000s walk cycle: held poses with a strong opposite arm/leg swing.
+        var raw_pose := sin(phase)
+        var swing := snappedf(raw_pose * 0.58, 0.12)
         (person["left_leg"] as Node3D).rotation.x = swing
         (person["right_leg"] as Node3D).rotation.x = -swing
-        (person["left_arm"] as Node3D).rotation.x = -swing * 0.65
-        (person["right_arm"] as Node3D).rotation.x = swing * 0.65
+        (person["left_arm"] as Node3D).rotation.x = -swing * 0.72 - 0.08
+        (person["right_arm"] as Node3D).rotation.x = swing * 0.72 - 0.08
+        node.position.y = maxf(0.0, sin(phase * 2.0)) * 0.055
+        node.rotation.z = raw_pose * 0.025
         if node.position.x > CITY_LIMIT or node.position.x < -CITY_LIMIT or node.position.z > CITY_LIMIT or node.position.z < -CITY_LIMIT:
             node.position = person["start"]
 
