@@ -11,9 +11,9 @@ var money := 0
 var wanted_level := 0
 var _wanted_decay := 0.0
 const NPC_UPDATE_STEP := 0.033
-const WORLD_DRAW_DISTANCE := 210.0
+const WORLD_DRAW_DISTANCE := 255.0
 
-const CITY_LIMIT := 240.0
+const CITY_LIMIT := 620.0
 const ROAD_STEP := 48.0
 const BUILDING_WIDTH := 18.0
 
@@ -22,6 +22,7 @@ func _ready() -> void:
     randomize()
     _setup_lighting()
     _build_city()
+    _build_san_andreas_regions()
     _spawn_traffic()
     _spawn_pedestrians()
     _spawn_police()
@@ -445,3 +446,74 @@ func _build_city() -> void:
             index += 1
     _build_park(Vector3(168, 0, 168))
     _build_street_lamps()
+
+func _build_region_town(center: Vector3, palette: Array[Color], count: int, spacing: float, base_height: float) -> void:
+    for i in range(count):
+        var col := float((i % 3) - 1)
+        var row := float((i / 3) - 1)
+        var h := base_height + float(posmod(i * 7, 4)) * 2.8
+        var p := center + Vector3(col * spacing, 0, row * spacing)
+        _add_building(p, h, palette[i % palette.size()], i)
+
+func _build_san_andreas_regions() -> void:
+    # Broad countryside regions around the original downtown, linked by long highways.
+    var grass := _material(Color(0.20, 0.30, 0.16), 0.0, 1.0)
+    var desert := _material(Color(0.53, 0.39, 0.22), 0.0, 1.0)
+    var scrub := _material(Color(0.30, 0.34, 0.20), 0.0, 1.0)
+    var coast := _material(Color(0.055, 0.20, 0.28), 0.0, 0.45)
+    _add_box(Vector3(420, 0.12, 340), Vector3(0, -0.015, -420), Color(0.20, 0.31, 0.17), false)
+    _add_box(Vector3(390, 0.12, 330), Vector3(420, -0.012, 0), Color(0.52, 0.39, 0.23), false)
+    _add_box(Vector3(390, 0.12, 330), Vector3(-420, -0.01, 0), Color(0.19, 0.29, 0.17), false)
+    _add_box(Vector3(420, 0.12, 300), Vector3(0, -0.008, 420), Color(0.27, 0.32, 0.20), false)
+    # Coastline and sea on the far western edge.
+    _add_box(Vector3(170, 0.08, 1160), Vector3(-535, -0.045, 0), Color(0.045, 0.17, 0.25), false)
+    _add_box(Vector3(35, 0.14, 1160), Vector3(-430, 0.015, 0), Color(0.68, 0.57, 0.39), false)
+    # Highways connect downtown to three smaller districts.
+    var highway := Color(0.055, 0.062, 0.065)
+    for z in [-420.0, 420.0]:
+        _add_box(Vector3(900, 0.16, 13), Vector3(0, 0.045, z), highway, false)
+        for x in range(-8, 9):
+            _add_box(Vector3(8, 0.025, 0.22), Vector3(float(x) * 48.0, 0.14, z), Color(0.9, 0.82, 0.61), false)
+    for x in [-420.0, 420.0]:
+        _add_box(Vector3(13, 0.16, 900), Vector3(x, 0.045, 0), highway, false)
+    var urban: Array[Color] = [Color(0.42,0.36,0.29), Color(0.30,0.34,0.36), Color(0.48,0.42,0.32), Color(0.24,0.29,0.31)]
+    _build_region_town(Vector3(-390, 0, 0), urban, 6, 27.0, 10.0)
+    _build_region_town(Vector3(390, 0, 0), [Color(0.55,0.43,0.27), Color(0.43,0.36,0.28), Color(0.64,0.52,0.34)], 6, 27.0, 9.0)
+    _build_region_town(Vector3(0, 0, -390), [Color(0.30,0.39,0.30), Color(0.42,0.43,0.34), Color(0.28,0.34,0.30)], 6, 27.0, 8.0)
+    # Desert mesas and green rolling hills, kept low-poly for mobile performance.
+    for i in range(9):
+        var hill := MeshInstance3D.new()
+        var hill_mesh := SphereMesh.new()
+        hill_mesh.radius = 1.0
+        hill_mesh.height = 2.0
+        hill.mesh = hill_mesh
+        hill.position = Vector3(300.0 + float(i % 3) * 115.0, 12.0, 250.0 + float(i / 3) * 105.0)
+        hill.scale = Vector3(58.0, 20.0 + float(i % 3) * 5.0, 46.0)
+        hill.material_override = desert
+        hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        hill.visibility_range_end = WORLD_DRAW_DISTANCE
+        add_child(hill)
+    for i in range(8):
+        var hill := MeshInstance3D.new()
+        var hill_mesh := SphereMesh.new()
+        hill_mesh.radius = 1.0
+        hill_mesh.height = 2.0
+        hill.mesh = hill_mesh
+        hill.position = Vector3(-250.0 - float(i % 3) * 90.0, 9.0, -260.0 - float(i / 3) * 100.0)
+        hill.scale = Vector3(48.0, 16.0, 55.0)
+        hill.material_override = grass
+        hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        hill.visibility_range_end = WORLD_DRAW_DISTANCE
+        add_child(hill)
+    # Farm plots, roadside trees and a small gas-station-style landmark.
+    for i in range(12):
+        var p := Vector3(-250.0 + float(i % 4) * 62.0, 0.1, -470.0 + float(i / 4) * 58.0)
+        _add_box(Vector3(34, 0.08, 28), p, Color(0.32, 0.27, 0.15), false)
+        _add_tree(p + Vector3(-12, 0, -12))
+    _add_box(Vector3(24, 5, 16), Vector3(430, 2.5, 170), Color(0.55, 0.48, 0.35), true)
+    _add_box(Vector3(28, 0.35, 20), Vector3(430, 5.15, 170), Color(0.72, 0.12, 0.07), false)
+    _add_box(Vector3(4, 7, 4), Vector3(420, 3.5, 170), Color(0.82, 0.75, 0.57), false)
+    # A bridge crossing the western coastal inlet.
+    _add_box(Vector3(150, 1.0, 18), Vector3(-440, 2.0, 0), Color(0.36, 0.38, 0.39), false)
+    for side in [-1.0, 1.0]:
+        _add_box(Vector3(150, 1.3, 0.45), Vector3(-440, 3.0, side * 8.5), Color(0.48, 0.50, 0.51), false)
