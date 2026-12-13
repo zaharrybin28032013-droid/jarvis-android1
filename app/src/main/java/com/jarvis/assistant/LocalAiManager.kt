@@ -56,7 +56,7 @@ object LocalAiManager {
         if (loadedPath == model.absolutePath &&
             currentEngine?.state?.value is InferenceEngine.State.ModelReady
         ) return
-        if (!model.exists() || model.length() < MODEL_BYTES * 95 / 100) {
+        if (!model.exists() || model.length() != selected.bytes) {
             val available = StatFs(app.filesDir.absolutePath).availableBytes
             val requiredStorage = selected.bytes + 350_000_000L
             if (available < requiredStorage) throw IllegalStateException("Нужно освободить примерно ${requiredStorage / 1_000_000L} МБ памяти телефона.")
