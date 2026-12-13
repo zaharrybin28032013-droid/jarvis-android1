@@ -86,4 +86,6 @@ val State.isModelLoaded: Boolean
         this is State.ProcessingUserPrompt ||
         this is State.Generating
 
-class UnsupportedArchitectureException : Exception()
+class UnsupportedArchitectureException(
+    message: String = "llama.cpp не смог загрузить GGUF-модель. Проверь совместимость файла модели с этой версией движка."
+) : Exception(message)
