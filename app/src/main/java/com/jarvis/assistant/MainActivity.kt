@@ -61,12 +61,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         panel.addView(greeting, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(10), 0, dp(2)) })
         val reactor = titleText(panel, "◎", 104f, cyan, 0)
-        reactor.text = "◉"\n        reactor.layoutParams = LinearLayout.LayoutParams(-1, dp(112))
+        reactor.text = "◉"
+        reactor.layoutParams = LinearLayout.LayoutParams(-1, dp(112))
         listenButton = Button(this).apply {
             text = "АКТИВИРОВАТЬ ГОЛОС"
             textSize = 14f
             setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 115, 155)))\n            minHeight = dp(52); minWidth = 0\n            setPadding(dp(8), dp(6), dp(8), dp(6))\n            isAllCaps = false
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 115, 155)))
+            minHeight = dp(52); minWidth = 0
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            isAllCaps = false
             setOnClickListener { if (wakeMode) stopWakeMode() else startWakeMode() }
         }
         panel.addView(listenButton, LinearLayout.LayoutParams(-1, dp(52)).apply { setMargins(0, dp(6), 0, dp(4)) })
@@ -75,7 +79,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         fun actionRow(left: String, right: String, a: () -> Unit, b: () -> Unit) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             fun button(label: String, run: () -> Unit) = Button(this).apply {
-                text = label; textSize = 13f; isAllCaps = false\n                minHeight = dp(52); minWidth = 0\n                setPadding(dp(4), dp(6), dp(4), dp(6))
+                text = label; textSize = 13f; isAllCaps = false
+                minHeight = dp(52); minWidth = 0
+                setPadding(dp(4), dp(6), dp(4), dp(6))
                 setTextColor(Color.WHITE)
                 setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(4, 39, 59)))
                 setOnClickListener { run() }
