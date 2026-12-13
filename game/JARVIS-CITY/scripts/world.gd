@@ -325,46 +325,67 @@ func _person_part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color) -> Mes
     return part
 
 func _spawn_pedestrian(pos: Vector3, color: Color) -> void:
+    # GTA III-inspired low-poly pedestrian: chunky silhouette, angular clothes and simple face.
     var person := Node3D.new()
     person.position = pos
     add_child(person)
-    var body_mesh := CapsuleMesh.new()
-    body_mesh.radius = 0.28
-    body_mesh.height = 1.05
-    _person_part(person, body_mesh, Vector3(0, 1.0, 0), color)
-    var head := SphereMesh.new()
-    head.radius = 0.22
-    head.height = 0.44
-    _person_part(person, head, Vector3(0, 1.72, 0), Color(0.72, 0.53, 0.39))
+    var skin := Color(0.68, 0.48, 0.34)
+    var dark_clothes := color.darkened(0.28)
+    var torso_mesh := BoxMesh.new()
+    torso_mesh.size = Vector3(0.58, 0.76, 0.34)
+    _person_part(person, torso_mesh, Vector3(0, 1.12, 0), color)
+    var collar := BoxMesh.new()
+    collar.size = Vector3(0.25, 0.12, 0.36)
+    _person_part(person, collar, Vector3(0, 1.51, 0), dark_clothes)
+    var head_mesh := BoxMesh.new()
+    head_mesh.size = Vector3(0.34, 0.39, 0.32)
+    _person_part(person, head_mesh, Vector3(0, 1.72, 0), skin)
+    # Hair cap and ears create a readable, deliberately simple early-2000s game face.
+    var hair := BoxMesh.new()
+    hair.size = Vector3(0.36, 0.12, 0.34)
+    _person_part(person, hair, Vector3(0, 1.94, -0.005), Color(0.12, 0.085, 0.055))
+    for ear_x in [-0.19, 0.19]:
+        var ear := BoxMesh.new()
+        ear.size = Vector3(0.07, 0.12, 0.10)
+        _person_part(person, ear, Vector3(ear_x, 1.72, 0), skin)
+    var eye_mesh := BoxMesh.new()
+    eye_mesh.size = Vector3(0.045, 0.045, 0.025)
+    for eye_x in [-0.075, 0.075]:
+        _person_part(person, eye_mesh, Vector3(eye_x, 1.76, 0.17), Color(0.025, 0.025, 0.025))
+    var nose := BoxMesh.new()
+    nose.size = Vector3(0.055, 0.075, 0.07)
+    _person_part(person, nose, Vector3(0, 1.70, 0.19), skin.darkened(0.12))
+    var mouth := BoxMesh.new()
+    mouth.size = Vector3(0.10, 0.025, 0.025)
+    _person_part(person, mouth, Vector3(0, 1.62, 0.17), Color(0.22, 0.055, 0.045))
     var left_leg := Node3D.new()
-    left_leg.position = Vector3(-0.14, 0.62, 0)
+    left_leg.position = Vector3(-0.16, 0.76, 0)
     person.add_child(left_leg)
-    _person_part(left_leg, body_mesh, Vector3(0, -0.26, 0), color.darkened(0.25))
+    var leg_mesh := BoxMesh.new()
+    leg_mesh.size = Vector3(0.22, 0.62, 0.25)
+    _person_part(left_leg, leg_mesh, Vector3(0, -0.30, 0), dark_clothes)
+    var shoe_mesh := BoxMesh.new()
+    shoe_mesh.size = Vector3(0.24, 0.14, 0.34)
+    _person_part(left_leg, shoe_mesh, Vector3(0, -0.62, 0.045), Color(0.055, 0.05, 0.045))
     var right_leg := Node3D.new()
-    right_leg.position = Vector3(0.14, 0.62, 0)
+    right_leg.position = Vector3(0.16, 0.76, 0)
     person.add_child(right_leg)
-    _person_part(right_leg, body_mesh, Vector3(0, -0.26, 0), color.darkened(0.25))
-    var arm_mesh := CapsuleMesh.new()
-    arm_mesh.radius = 0.11
-    arm_mesh.height = 0.7
+    _person_part(right_leg, leg_mesh, Vector3(0, -0.30, 0), dark_clothes)
+    _person_part(right_leg, shoe_mesh, Vector3(0, -0.62, 0.045), Color(0.055, 0.05, 0.045))
+    var arm_mesh := BoxMesh.new()
+    arm_mesh.size = Vector3(0.20, 0.58, 0.23)
     var left_arm := Node3D.new()
-    left_arm.position = Vector3(-0.36, 1.27, 0)
+    left_arm.position = Vector3(-0.40, 1.36, 0)
     person.add_child(left_arm)
     _person_part(left_arm, arm_mesh, Vector3(0, -0.28, 0), color)
+    var hand_mesh := BoxMesh.new()
+    hand_mesh.size = Vector3(0.16, 0.18, 0.17)
+    _person_part(left_arm, hand_mesh, Vector3(0, -0.62, 0), skin)
     var right_arm := Node3D.new()
-    right_arm.position = Vector3(0.36, 1.27, 0)
+    right_arm.position = Vector3(0.40, 1.36, 0)
     person.add_child(right_arm)
     _person_part(right_arm, arm_mesh, Vector3(0, -0.28, 0), color)
-    # Eyes, brows, nose and mouth make each pedestrian read as a person at close range.
-    var eye_mesh := SphereMesh.new()
-    eye_mesh.radius = 0.035
-    eye_mesh.height = 0.07
-    var eye_mat := _material(Color(0.025, 0.035, 0.045), 0.05, 0.3)
-    for eye_x in [-0.075, 0.075]:
-        var eye := _person_part(person, eye_mesh, Vector3(eye_x, 1.76, 0.19), Color(0.025, 0.035, 0.045))
-        eye.material_override = eye_mat
-    _person_part(person, SphereMesh.new(), Vector3(0, 1.68, 0.215), Color(0.55, 0.34, 0.25)).scale = Vector3(0.07, 0.09, 0.06)
-    _person_part(person, BoxMesh.new(), Vector3(0, 1.61, 0.205), Color(0.25, 0.07, 0.06)).scale = Vector3(0.12, 0.018, 0.025)
+    _person_part(right_arm, hand_mesh, Vector3(0, -0.62, 0), skin)
     var direction := Vector3(1, 0, 0) if randi() % 2 == 0 else Vector3(-1, 0, 0)
     person.rotation.y = 0.0 if direction.x > 0 else PI
     person.add_to_group("pedestrians")
