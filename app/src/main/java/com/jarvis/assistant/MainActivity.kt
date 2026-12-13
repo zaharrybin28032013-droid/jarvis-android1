@@ -75,6 +75,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(listenButton, LinearLayout.LayoutParams(-1, -2))
         root.addView(log, LinearLayout.LayoutParams(-1, -2))
         root.addView(help, LinearLayout.LayoutParams(-1, -2))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun actionRow(left: String, right: String, a: () -> Unit, b: () -> Unit) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            fun makeButton(label: String, run: () -> Unit) = Button(this).apply {
+                text = label; textSize = 12f; isAllCaps = false
+                setTextColor(Color.WHITE)
+                setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(4, 45, 68)))
+                setOnClickListener { run() }
+            }
+            row.addView(makeButton(left, a), LinearLayout.LayoutParams(0, 54, 1f))
+            row.addView(makeButton(right, b), LinearLayout.LayoutParams(0, 54, 1f))
+            actions.addView(row)
+        }
+        actionRow("Яндекс.Карты", "VK Музыка", { launchMaps() }, { launchVkMusic() })
+        actionRow("Камера", "YouTube", { launchCamera() }, { open("https://m.youtube.com") })
+        actionRow("Найти в интернете", "Настройки", { open("https://yandex.ru/search/") }, { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
+        root.addView(actions, LinearLayout.LayoutParams(-1, -2))
         setContentView(root)
     }
 
@@ -183,8 +200,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "время" in q -> speak("Сейчас " + SimpleDateFormat("HH:mm", Locale("ru")).format(Date()))
             "дата" in q || "число" in q -> speak("Сегодня " + SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(Date()))
             "яндекс" in q && ("карт" in q || "навигатор" in q) || "карты" in q || "маршрут" in q || "навигатор" in q -> {
-                speak("Открываю Яндекс Карты")
-                open("https://yandex.ru/maps")
+                launchMaps()
             }
             "youtube" in q || "ютуб" in q -> { speak("Открываю YouTube"); open("https://m.youtube.com") }
             "google" in q || "гугл" in q || "браузер" in q -> { speak("Открываю поиск"); open("https://google.com") }
@@ -194,7 +210,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 else { speak("Ищу $term"); open("https://yandex.ru/search/?text=" + android.net.Uri.encode(term)) }
             }
             "погод" in q -> { speak("Открываю прогноз погоды"); open("https://yandex.ru/pogoda/") }
-            "музык" in q || "песн" in q -> { speak("Открываю музыку"); open("https://music.yandex.ru") }
+            "вк" in q || "вэ ка" in q || "vk" in q || "музык" in q || "песн" in q -> launchVkMusic()
+            "камер" in q || "фото" in q || "сфотограф" in q -> launchCamera()
             "звон" in q || "позвони" in q -> {
                 val number = raw.filter { it.isDigit() || it == '+' }
                 speak("Открываю приложение телефона")
@@ -211,6 +228,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "помощь" in q || "команды" in q -> speak("Я умею открывать Яндекс Карты, искать в интернете, показывать погоду, открывать YouTube и музыку, телефон, сообщения, калькулятор, настройки, а также сообщать время и дату.")
             else -> speak("Пока я не знаю эту команду. Скажите помощь.")
         }
+    }
+
+    private fun launchMaps() {
+        speak("Открываю Яндекс Карты")
+        try {
+            val i = packageManager.getLaunchIntentForPackage("ru.yandex.yandexmaps")
+                ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://yandex.ru/maps"))
+            startActivity(i)
+        } catch (_: Exception) { open("https://yandex.ru/maps") }
+    }
+
+    private fun launchVkMusic() {
+        speak("Открываю VK Музыку")
+        try {
+            val i = packageManager.getLaunchIntentForPackage("ru.vk.music")
+                ?: packageManager.getLaunchIntentForPackage("com.vkontakte.android")
+            if (i != null) startActivity(i) else open("https://vk.com/music")
+        } catch (_: Exception) { open("https://vk.com/music") }
+    }
+
+    private fun launchCamera() {
+        speak("Открываю камеру")
+        try { startActivity(Intent("android.media.action.IMAGE_CAPTURE")) }
+        catch (_: Exception) { speak("Не удалось открыть камеру") }
     }
 
     private fun open(url: String) { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
