@@ -37,7 +37,8 @@ func _part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color, emissive: boo
     node.position = pos
     var material := StandardMaterial3D.new()
     material.albedo_color = color
-    material.roughness = 0.38
+    material.metallic = 0.82
+    material.roughness = 0.22
     if emissive:
         material.emission_enabled = true
         material.emission = color
@@ -64,6 +65,9 @@ func _build_armor_model() -> void:
     _part(_torso, _box(Vector3(0.72, 0.82, 0.38), red), Vector3(0, 1.12, 0), red)
     _part(_torso, _box(Vector3(0.76, 0.16, 0.42), gold), Vector3(0, 1.53, 0), gold)
     _part(_torso, _box(Vector3(0.5, 0.18, 0.4), red_light), Vector3(0, 0.7, 0), red_light)
+    _part(_torso, _box(Vector3(0.82, 0.18, 0.43), gold), Vector3(0, 0.93, 0), gold)
+    _part(_torso, _box(Vector3(0.18, 0.68, 0.12), gold), Vector3(-0.31, 1.15, 0.19), gold)
+    _part(_torso, _box(Vector3(0.18, 0.68, 0.12), gold), Vector3(0.31, 1.15, 0.19), gold)
 
     var helmet := SphereMesh.new()
     helmet.radius = 0.25
@@ -81,13 +85,17 @@ func _build_armor_model() -> void:
     _left_arm = Node3D.new()
     _left_arm.position = Vector3(-0.48, 1.42, 0)
     _torso.add_child(_left_arm)
-    _part(_left_arm, _box(Vector3(0.27, 0.34, 0.3), gold), Vector3(0, 0, 0), gold)
+    _part(_left_arm, _box(Vector3(0.34, 0.38, 0.34), gold), Vector3(0, 0, 0), gold)
+    _part(_left_arm, _box(Vector3(0.25, 0.3, 0.29), red_light), Vector3(0, -0.4, 0), red_light)
+    _part(_left_arm, _box(Vector3(0.13, 0.22, 0.08), reactor_blue), Vector3(0, -0.72, 0.16), reactor_blue, true)
     _part(_left_arm, _box(Vector3(0.22, 0.52, 0.24), red), Vector3(0, -0.39, 0), red)
     _part(_left_arm, _box(Vector3(0.23, 0.18, 0.25), gold), Vector3(0, -0.72, 0), gold)
     _right_arm = Node3D.new()
     _right_arm.position = Vector3(0.48, 1.42, 0)
     _torso.add_child(_right_arm)
-    _part(_right_arm, _box(Vector3(0.27, 0.34, 0.3), gold), Vector3(0, 0, 0), gold)
+    _part(_right_arm, _box(Vector3(0.34, 0.38, 0.34), gold), Vector3(0, 0, 0), gold)
+    _part(_right_arm, _box(Vector3(0.25, 0.3, 0.29), red_light), Vector3(0, -0.4, 0), red_light)
+    _part(_right_arm, _box(Vector3(0.13, 0.22, 0.08), reactor_blue), Vector3(0, -0.72, 0.16), reactor_blue, true)
     _part(_right_arm, _box(Vector3(0.22, 0.52, 0.24), red), Vector3(0, -0.39, 0), red)
     _part(_right_arm, _box(Vector3(0.23, 0.18, 0.25), gold), Vector3(0, -0.72, 0), gold)
 
@@ -101,6 +109,13 @@ func _build_armor_model() -> void:
     visual.add_child(_right_leg)
     _part(_right_leg, _box(Vector3(0.27, 0.62, 0.3), red), Vector3(0, -0.3, 0), red)
     _part(_right_leg, _box(Vector3(0.3, 0.18, 0.42), gold), Vector3(0, -0.63, 0.04), gold)
+    _part(_left_leg, _box(Vector3(0.31, 0.22, 0.34), gold), Vector3(0, -0.35, 0.17), gold)
+    _part(_right_leg, _box(Vector3(0.31, 0.22, 0.34), gold), Vector3(0, -0.35, 0.17), gold)
+
+    # Twin back thrusters and a luminous spine complete the armored silhouette.
+    _part(_torso, _box(Vector3(0.18, 0.62, 0.22), dark), Vector3(-0.24, 1.12, -0.25), dark)
+    _part(_torso, _box(Vector3(0.18, 0.62, 0.22), dark), Vector3(0.24, 1.12, -0.25), dark)
+    _part(_torso, _box(Vector3(0.12, 0.58, 0.07), reactor_blue), Vector3(0, 1.15, -0.22), reactor_blue, true)
 
 func _unhandled_input(event: InputEvent) -> void:
     var screen_size := get_viewport().get_visible_rect().size
