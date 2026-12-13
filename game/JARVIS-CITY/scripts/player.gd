@@ -147,7 +147,7 @@ func _physics_process(delta: float) -> void:
             velocity.z = move_toward(velocity.z, 0.0, acceleration * delta)
 
     if direction.length() > 0.05:
-        $Visual.rotation.y = lerp_angle($Visual.rotation.y, atan2(-direction.x, -direction.z), 9.0 * delta)
+        $Visual.rotation.y = lerp_angle($Visual.rotation.y, atan2(direction.x, direction.z), 9.0 * delta)
     move_and_slide()
 
 func _process(delta: float) -> void:

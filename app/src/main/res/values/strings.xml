@@ -1,4 +1,0 @@
-<resources>
-    <string name="app_name">JARVIS</string>
-    <string name="accessibility_service_description">Позволяет JARVIS запускать приложения по голосовой команде, когда помощник работает в фоне.</string>
-</resources>
