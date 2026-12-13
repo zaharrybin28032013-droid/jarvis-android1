@@ -631,17 +631,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun launchApplication(requestedName: String) {
         val apps = launcherApps()
-        val target = requestedName.lowercase(Locale.ROOT).replace("ё", "е").trim()
-        val match = apps.firstOrNull {
-            it.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
-                .replace("ё", "е").trim() == target
-        } ?: apps.firstOrNull {
-            val label = it.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
-                .replace("ё", "е")
-            label.contains(target) || target.contains(label)
+        val target = requestedName.lowercase(Locale.ROOT).replace("ё", "е")
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        if (target.isBlank()) {
+            speak("Назовите приложение.")
+            return
         }
+
+        // Сначала проверяем известные короткие названия, затем ищем по имени приложения.
+        val aliases = mapOf(
+            "вк музыка" to "com.uma.musicvk",
+            "музыка вк" to "com.uma.musicvk",
+            "яндекс карты" to "ru.yandex.yandexmaps"
+        )
+        val preferredPackage = aliases[target]
+        val match = apps.firstOrNull { preferredPackage != null && it.activityInfo.packageName == preferredPackage }
+            ?: apps.map { info ->
+                val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                    .replace("ё", "е").replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+                    .replace(Regex("\\s+"), " ").trim()
+                val packageName = info.activityInfo.packageName.lowercase(Locale.ROOT)
+                val score = when {
+                    label == target -> 100
+                    label.startsWith(target) -> 85
+                    label.contains(target) -> 75
+                    target.contains(label) && label.length >= 3 -> 65
+                    target.split(" ").filter { it.length >= 3 }.count { label.contains(it) } > 0 ->
+                        40 + target.split(" ").count { it.length >= 3 && label.contains(it) }
+                    packageName.contains(target.replace(" ", "")) -> 35
+                    else -> 0
+                }
+                info to score
+            }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
+
         if (match == null) {
-            speak("Не нашёл приложение " + requestedName + ". Открой список приложений на главной странице.")
+            speak("Не нашёл приложение " + requestedName + ". Проверь название или открой список приложений.")
             return
         }
         val label = match.loadLabel(packageManager).toString()
