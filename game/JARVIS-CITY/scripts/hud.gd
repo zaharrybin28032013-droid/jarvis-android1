@@ -28,7 +28,7 @@ func _ready() -> void:
     root.add_child(stats)
     var world := get_parent()
     var update_stats := func():
-        stats.text = "$%d    РОЗЫСК: %s" % [world.money, "★".repeat(world.wanted_level) + "☆".repeat(5 - world.wanted_level)]
+        stats.text = "$%d    РОЗЫСК: %s" % [int(world.get("money")), "★".repeat(int(world.get("wanted_level"))) + "☆".repeat(5 - int(world.get("wanted_level")))]
     update_stats.call()
     var stats_timer := Timer.new()
     stats_timer.wait_time = 0.25
