@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.pm.PackageManager
 import android.app.Service
 import android.content.Intent
 import android.os.Build
@@ -14,6 +15,7 @@ import android.speech.RecognizerIntent
 import android.speech.RecognitionListener
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -27,6 +29,7 @@ class JarvisWakeService : Service() {
     private var commandStage = false
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var pendingCommandListening = false
 
     override fun onCreate() {
         super.onCreate()
@@ -37,6 +40,21 @@ class JarvisWakeService : Service() {
                 tts?.language = Locale("ru", "RU")
                 tts?.setSpeechRate(0.92f)
                 tts?.setPitch(0.92f)
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) {
+                        if (id == "jarvis_yes_sir" && pendingCommandListening) {
+                            pendingCommandListening = false
+                            handler.post { commandStage = true; listenAgain(250) }
+                        }
+                    }
+                    override fun onError(id: String?) {
+                        if (id == "jarvis_yes_sir" && pendingCommandListening) {
+                            pendingCommandListening = false
+                            handler.post { commandStage = true; listenAgain(250) }
+                        }
+                    }
+                })
             }
         }
         startForeground(NOTIFICATION_ID, notification("Ожидаю слово «Джарвис»"))
@@ -87,9 +105,9 @@ class JarvisWakeService : Service() {
                                 val command = normalized.substring(match.range.last + 1).trim()
                                 if (command.isNotBlank()) deliverCommand(command)
                                 else {
-                                    commandStage = true
-                                    updateNotification("Джарвис активирован. Говорите команду")
-                                    listenAgain(250)
+                                    updateNotification("Да, сэр. Слушаю команду.")
+                                    pendingCommandListening = true
+                                    speakReply("Да, сэр.", "jarvis_yes_sir")
                                 }
                             } else listenAgain(450)
                         }
@@ -118,17 +136,60 @@ class JarvisWakeService : Service() {
     private fun deliverCommand(command: String) {
         commandStage = false
         updateNotification("Команда: $command")
-        // Не пытаемся открывать Activity из фона: Android часто блокирует такой запуск.
-        // Отвечаем непосредственно из foreground service.
+        val appName = extractAppName(command)
+        if (appName != null) {
+            val launched = launchApplicationFromService(appName)
+            val reply = if (launched) "Открываю $appName, сэр." else
+                "Не удалось автоматически открыть $appName. Android может блокировать запуск приложений из фона."
+            updateNotification(reply)
+            speakReply(reply)
+            listenAgain(900)
+            return
+        }
         Thread {
             val reply = getLocalReply(command) ?: getServerReply(command)
-                ?: "Я услышал: $command. Чтобы выполнить эту команду, откройте приложение JARVIS."
+                ?: "Я услышал: $command."
             handler.post {
                 updateNotification(reply.take(100))
                 speakReply(reply)
                 listenAgain(900)
             }
         }.start()
+    }
+
+    private fun extractAppName(input: String): String? {
+        val c = input.lowercase(Locale.ROOT).replace("ё", "е").trim()
+        val prefixes = listOf("открой приложение ", "запусти приложение ", "открой ", "запусти ")
+        val prefix = prefixes.firstOrNull { c.startsWith(it) } ?: return null
+        return c.removePrefix(prefix).trim().takeIf { it.isNotBlank() }
+    }
+
+    private fun launchApplicationFromService(requestedName: String): Boolean {
+        val target = requestedName.lowercase(Locale.ROOT).replace("ё", "е")
+            .replace(Regex("[^\\\\p{L}\\\\p{N}\\\\s]"), " ")
+            .replace(Regex("\\\\s+"), " ").trim()
+        val aliases = mapOf(
+            "вк музыка" to "com.uma.musicvk",
+            "музыка вк" to "com.uma.musicvk",
+            "яндекс карты" to "ru.yandex.yandexmaps"
+        )
+        val intent = packageManager.getLaunchIntentForPackage(aliases[target] ?: "")
+            ?: packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
+            ).firstOrNull { info ->
+                val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                    .replace("ё", "е")
+                label.contains(target) || target.contains(label)
+            }?.let { packageManager.getLaunchIntentForPackage(it.activityInfo.packageName) }
+        if (intent == null) return false
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            // Android 10+ may block launching an Activity from a background service.
+            false
+        }
     }
 
     private fun getLocalReply(input: String): String? {
@@ -176,9 +237,13 @@ class JarvisWakeService : Service() {
         }
     }
 
-    private fun speakReply(reply: String) {
+    private fun speakReply(reply: String, utteranceId: String = "jarvis_background_reply") {
         if (ttsReady) {
-            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_background_reply")
+            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        } else if (utteranceId == "jarvis_yes_sir") {
+            pendingCommandListening = false
+            commandStage = true
+            listenAgain(250)
         }
     }
 
