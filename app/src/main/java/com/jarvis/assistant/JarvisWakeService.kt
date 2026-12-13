@@ -127,6 +127,8 @@ class JarvisWakeService : Service() {
 
     override fun onDestroy() {
         stopping = true
+        getSharedPreferences("jarvis_v2", MODE_PRIVATE).edit()
+            .putBoolean("wake_service_enabled", false).apply()
         handler.removeCallbacksAndMessages(null)
         releaseRecognizer()
         super.onDestroy()
