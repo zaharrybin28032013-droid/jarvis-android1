@@ -1,4 +1,5 @@
 name: Build JARVIS APK
+# Rebuild after JARVIS 1.1 voice and icon update
 on:
   push:
     branches: [ main ]
