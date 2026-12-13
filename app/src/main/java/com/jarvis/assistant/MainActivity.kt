@@ -258,7 +258,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun launchVkMusic() {
         speak("Открываю VK Музыку")
         try {
-            val i = packageManager.getLaunchIntentForPackage("ru.vk.music")
+            val i = packageManager.getLaunchIntentForPackage("com.uma.musicvk")
             if (i != null) startActivity(i) else open("https://vk.com/music")
         } catch (_: Exception) { open("https://vk.com/music") }
     }
