@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: jarvis-chatgpt-bridge
+    name: jarvis-gemini-bridge
     runtime: node
     plan: free
     rootDir: server
@@ -8,9 +8,9 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
-      - key: OPENAI_API_KEY
+      - key: GEMINI_API_KEY
         sync: false
       - key: JARVIS_APP_TOKEN
         generateValue: true
-      - key: OPENAI_MODEL
-        value: gpt-6.2-astra
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
