@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -345,6 +346,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
             command.contains("который час") || command.contains("сколько времени") ||
                 command == "время" -> sayTime()
+            command.contains("включи фонарик") || command == "фонарик включи" -> setTorch(true)
+            command.contains("выключи фонарик") -> setTorch(false)
+            command.contains("прибавь громкость") || command.contains("увеличь громкость") -> changeVolume(1)
+            command.contains("убавь громкость") || command.contains("уменьши громкость") -> changeVolume(-1)
+            command.contains("без звука") || command.contains("выключи звук") -> setVolume(0)
+            command.contains("максимальная громкость") -> setVolume(100)
+            command.startsWith("таймер ") || command.startsWith("поставь таймер ") -> setTimer(command)
+            command.contains("поставь будильник") || command.contains("создай будильник") -> setAlarm()
+            command.contains("сколько зарядки") || command.contains("уровень батареи") -> sayBattery()
+            command == "дата" || command.contains("какое сегодня число") -> sayDate()
             command.contains("открой настройки") || command == "настройки телефона" -> {
                 speak("Открываю настройки телефона.")
                 try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
@@ -461,6 +472,76 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun sayTime() {
         speak("Сейчас " + SimpleDateFormat("HH:mm, d MMMM yyyy", Locale("ru")).format(Date()))
     }
+    private fun setTorch(enabled: Boolean) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 11)
+            speak("Разреши доступ к камере, чтобы управлять фонариком.")
+            return
+        }
+        try {
+            val manager = getSystemService(CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+            val cameraId = manager.cameraIdList.firstOrNull {
+                manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            if (cameraId == null) { speak("Фонарик не найден."); return }
+            manager.setTorchMode(cameraId, enabled)
+            speak(if (enabled) "Фонарик включён." else "Фонарик выключен.")
+        } catch (_: Exception) { speak("Не удалось переключить фонарик.") }
+    }
+
+    private fun changeVolume(direction: Int) {
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (current + direction).coerceIn(0, max), 0)
+        speak(if (direction > 0) "Громкость увеличена." else "Громкость уменьшена.")
+    }
+
+    private fun setVolume(percent: Int) {
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, max * percent / 100, 0)
+        speak(if (percent == 0) "Звук мультимедиа выключен." else "Громкость установлена на максимум.")
+    }
+
+    private fun setTimer(command: String) {
+        val amount = Regex("\\d+").find(command)?.value?.toIntOrNull()
+        if (amount == null || amount <= 0) { speak("Скажи, например: таймер 5 минут."); return }
+        val seconds = when {
+            command.contains("сек") -> amount
+            command.contains("час") -> amount * 3600
+            else -> amount * 60
+        }
+        try {
+            val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds)
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, "JARVIS")
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false)
+            }
+            startActivity(intent)
+            speak("Открываю системный таймер.")
+        } catch (_: Exception) { speak("Не удалось открыть таймер.") }
+    }
+
+    private fun setAlarm() {
+        try {
+            startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM))
+            speak("Открываю создание будильника.")
+        } catch (_: Exception) { speak("Не удалось открыть будильник.") }
+    }
+
+    private fun sayBattery() {
+        val battery = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+        if (level >= 0 && scale > 0) speak("Заряд батареи " + (level * 100 / scale) + " процентов.")
+        else speak("Не удалось определить заряд батареи.")
+    }
+
+    private fun sayDate() {
+        speak("Сегодня " + SimpleDateFormat("EEEE, d MMMM yyyy", Locale("ru")).format(Date()))
+    }
+
 
     // Список приложений, которые Android разрешает запускать из стороннего приложения.
     private fun launcherApps(): List<android.content.pm.ResolveInfo> {
