@@ -22,6 +22,10 @@ var _reactor: MeshInstance3D
 var _reactor_material: StandardMaterial3D
 var _punch_timer := 0.0
 var _armor_texture: NoiseTexture2D
+var _footstep_audio: AudioStreamPlayer
+var _punch_audio: AudioStreamPlayer
+var _flight_audio: AudioStreamPlayer
+var _footstep_timer := 0.0
 
 func _ready() -> void:
     InputMap.add_action("fly_up")
@@ -42,12 +46,58 @@ func _ready() -> void:
     var armor_ramp_texture := GradientTexture1D.new()
     armor_ramp_texture.gradient = armor_ramp
     _armor_texture.color_ramp = armor_ramp_texture
+    _setup_game_audio()
     _build_armor_model()
+
+
+func _make_sound(sample_count: int, frequency: float, volume: float, decay: float, noise_mix: float = 0.0, looped: bool = false) -> AudioStreamWAV:
+    var wav := AudioStreamWAV.new()
+    wav.format = AudioStreamWAV.FORMAT_16_BITS
+    wav.mix_rate = 22050
+    wav.stereo = false
+    var bytes := PackedByteArray()
+    bytes.resize(sample_count * 2)
+    var phase := 0.0
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 73421 + sample_count
+    for i in range(sample_count):
+        var t := float(i) / float(sample_count)
+        var envelope := exp(-t * decay)
+        var freq := frequency * (1.0 - t * 0.55)
+        phase += TAU * freq / 22050.0
+        var tone := sin(phase)
+        var noise := rng.randf_range(-1.0, 1.0)
+        var sample := clampf((tone * (1.0 - noise_mix) + noise * noise_mix) * envelope * volume, -1.0, 1.0)
+        bytes.encode_s16(i * 2, int(sample * 32767.0))
+    wav.data = bytes
+    if looped:
+        wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+        wav.loop_begin = 0
+        wav.loop_end = sample_count
+    return wav
+
+func _setup_game_audio() -> void:
+    _footstep_audio = AudioStreamPlayer.new()
+    _footstep_audio.stream = _make_sound(3307, 92.0, 0.42, 13.0, 0.68)
+    _footstep_audio.volume_db = -8.0
+    add_child(_footstep_audio)
+    _punch_audio = AudioStreamPlayer.new()
+    _punch_audio.stream = _make_sound(5512, 145.0, 0.72, 8.0, 0.78)
+    _punch_audio.volume_db = -3.0
+    add_child(_punch_audio)
+    _flight_audio = AudioStreamPlayer.new()
+    _flight_audio.stream = _make_sound(11025, 68.0, 0.16, 0.0, 0.12, true)
+    _flight_audio.volume_db = -12.0
+    add_child(_flight_audio)
 
 func set_flying(enabled: bool) -> void:
     _flying = enabled
     if _flying:
         velocity.y = 0.0
+        if not _flight_audio.playing:
+            _flight_audio.play()
+    else:
+        _flight_audio.stop()
 
 func _part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color, emissive: bool = false) -> MeshInstance3D:
     var node := MeshInstance3D.new()
@@ -184,6 +234,7 @@ func _physics_process(delta: float) -> void:
         $Visual.rotation.y = lerp_angle($Visual.rotation.y, atan2(direction.x, direction.z), 9.0 * delta)
     if Input.is_action_just_pressed("punch"):
         _punch_timer = 0.28
+        _punch_audio.play()
         var world := get_tree().get_first_node_in_group("city_world")
         if world != null:
             world.attack_nearby_pedestrian(global_position, -global_transform.basis.z)
@@ -192,6 +243,13 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
     _anim_time += delta
     var moving := Vector2(velocity.x, velocity.z).length() > 0.7
+    if moving and not _flying:
+        _footstep_timer -= delta
+        if _footstep_timer <= 0.0:
+            _footstep_audio.play()
+            _footstep_timer = 0.31 if Input.is_action_pressed("sprint") else 0.43
+    else:
+        _footstep_timer = 0.0
     if _flying:
         _left_arm.rotation.x = lerp(_left_arm.rotation.x, -1.15, 7.0 * delta)
         _right_arm.rotation.x = lerp(_right_arm.rotation.x, -1.15, 7.0 * delta)
