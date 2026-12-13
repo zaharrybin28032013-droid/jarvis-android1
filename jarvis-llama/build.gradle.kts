@@ -8,7 +8,7 @@ android {
     ndkVersion = "29.0.13113456"
     defaultConfig {
         minSdk = 33
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
                 arguments += listOf(
