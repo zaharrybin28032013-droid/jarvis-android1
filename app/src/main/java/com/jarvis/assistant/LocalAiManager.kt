@@ -21,8 +21,8 @@ import java.security.MessageDigest
  */
 object LocalAiManager {
     private data class ModelConfig(val fileName: String, val url: String, val sha256: String, val bytes: Long, val label: String)
-    private val SMALL_MODEL = ModelConfig("Qwen3-0.6B-Q4_K_M.gguf", "https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf", "cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548", 484220288L, "Qwen3 0.6B")
-    private val LARGE_MODEL = ModelConfig("Qwen3-1.7B-Q4_K_M.gguf", "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf", "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5", 1280000000L, "Qwen3 1.7B")
+    private val SMALL_MODEL = ModelConfig("Qwen3-0.6B-Q4_K_M.gguf", "https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf", "cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548", 484219808L, "Qwen3 0.6B")
+    private val LARGE_MODEL = ModelConfig("Qwen3-1.7B-Q4_K_M.gguf", "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf", "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5", 1282439264L, "Qwen3 1.7B")
     private fun selectModel(context: Context): ModelConfig {
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val info = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
