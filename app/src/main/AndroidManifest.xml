@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <package android:name="ru.yandex.yandexmaps"/>
-        <package android:name="ru.vk.music"/>
+        <package android:name="com.uma.musicvk"/>
 
     </queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
