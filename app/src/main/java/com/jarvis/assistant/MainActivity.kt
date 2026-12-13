@@ -39,60 +39,70 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun buildUi() {
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(24, 28, 24, 24); setBackgroundColor(Color.rgb(2, 12, 24))
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 12, 18, 12)
+            setBackgroundColor(Color.rgb(1, 9, 18))
         }
-        val title = TextView(this).apply {
-            text = "J.A.R.V.I.S."; textSize = 30f; letterSpacing = .25f
-            setTextColor(cyan); gravity = Gravity.CENTER
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
         }
-        status = TextView(this).apply {
-            text = "SYSTEM ONLINE"; textSize = 13f; setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER; setPadding(0, 12, 0, 18)
-        }
-        val reactor = TextView(this).apply {
-            text = "◎"; textSize = 112f; setTextColor(cyan); gravity = Gravity.CENTER
-        }
-        listenButton = Button(this).apply {
-            text = "АКТИВИРОВАТЬ «ПРИВЕТ, ДЖАРВИС»"
-            textSize = 13f
-            setOnClickListener {
-                if (wakeMode) stopWakeMode() else startWakeMode()
+        titleText(panel, "J.A.R.V.I.S.", 32f, cyan, 8)
+        status = titleText(panel, "SYSTEM ONLINE", 14f, Color.WHITE, 2)
+        val greeting = TextView(this).apply {
+            text = "Привет!\nЧем могу помочь?"
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            setPadding(16, 12, 16, 12)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(3, 21, 36)); setStroke(2, cyan); cornerRadius = 20f
             }
         }
-        log = TextView(this).apply {
-            text = "Скажите: «Привет, Джарвис»"; textSize = 16f; setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER; setPadding(8, 20, 8, 12)
+        panel.addView(greeting, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 10, 0, 2) })
+        val reactor = titleText(panel, "◎", 104f, cyan, 0)
+        reactor.layoutParams = LinearLayout.LayoutParams(-1, 150)
+        listenButton = Button(this).apply {
+            text = "АКТИВИРОВАТЬ ГОЛОС"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 115, 155)))
+            setOnClickListener { if (wakeMode) stopWakeMode() else startWakeMode() }
         }
-        val help = TextView(this).apply {
-            text = "Команды: время • дата • Яндекс.Карты • поиск • погода • YouTube • музыка • звонок • SMS • калькулятор • настройки • помощь"
-            textSize = 12f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER
-            setPadding(8, 18, 8, 0)
-        }
-        root.addView(title, LinearLayout.LayoutParams(-1, -2))
-        root.addView(status, LinearLayout.LayoutParams(-1, -2))
-        root.addView(reactor, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(listenButton, LinearLayout.LayoutParams(-1, -2))
-        root.addView(log, LinearLayout.LayoutParams(-1, -2))
-        root.addView(help, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(listenButton, LinearLayout.LayoutParams(-1, 56).apply { setMargins(0, 6, 0, 4) })
+        log = titleText(panel, "Скажите: «Привет, Джарвис»", 15f, Color.LTGRAY, 8)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun actionRow(left: String, right: String, a: () -> Unit, b: () -> Unit) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            fun makeButton(label: String, run: () -> Unit) = Button(this).apply {
+            fun button(label: String, run: () -> Unit) = Button(this).apply {
                 text = label; textSize = 12f; isAllCaps = false
                 setTextColor(Color.WHITE)
-                setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(4, 45, 68)))
+                setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(4, 39, 59)))
                 setOnClickListener { run() }
             }
-            row.addView(makeButton(left, a), LinearLayout.LayoutParams(0, 54, 1f))
-            row.addView(makeButton(right, b), LinearLayout.LayoutParams(0, 54, 1f))
+            row.addView(button(left, a), LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(3, 3, 3, 3) })
+            row.addView(button(right, b), LinearLayout.LayoutParams(0, 58, 1f).apply { setMargins(3, 3, 3, 3) })
             actions.addView(row)
         }
-        actionRow("Яндекс.Карты", "VK Музыка", { launchMaps() }, { launchVkMusic() })
-        actionRow("Камера", "YouTube", { launchCamera() }, { open("https://m.youtube.com") })
-        actionRow("Найти в интернете", "Настройки", { open("https://yandex.ru/search/") }, { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) })
-        root.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        actionRow("Яндекс.Карты", "Найти в интернете", { launchMaps() }, { open("https://yandex.ru/search/") })
+        actionRow("VK Музыка", "YouTube", { launchVkMusic() }, { open("https://m.youtube.com") })
+        actionRow("Камера", "Время и дата", { launchCamera() }, { speak("Сейчас " + SimpleDateFormat("HH:mm, d MMMM yyyy", Locale("ru")).format(Date())) })
+        actionRow("Настройки", "Помощь", { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }, { speak("Скажите: Привет, Джарвис, затем назовите команду. Я открываю карты, VK Музыку, камеру, YouTube и поиск.") })
+        panel.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        val commands = titleText(panel, "КОМАНДЫ: «Привет, Джарвис» • «Открой VK Музыку» • «Открой камеру» • «Открой Яндекс Карты»", 12f, Color.LTGRAY, 12)
+        scroll.addView(panel)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+    }
+
+    private fun titleText(parent: LinearLayout, value: String, size: Float, color: Int, pad: Int): TextView {
+        val view = TextView(this).apply {
+            text = value; textSize = size; setTextColor(color)
+            gravity = Gravity.CENTER
+            setPadding(6, pad, 6, pad)
+        }
+        parent.addView(view, LinearLayout.LayoutParams(-1, -2))
+        return view
     }
 
     private fun startWakeMode() {
