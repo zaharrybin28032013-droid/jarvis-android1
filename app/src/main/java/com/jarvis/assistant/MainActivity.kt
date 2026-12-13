@@ -82,7 +82,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(cyan)
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val settings = iconButton("⚙", "Настройки ChatGPT")
+        val settings = iconButton("⚙", "Настройки Gemini")
         settings.setOnClickListener { connectionSettings() }
         header.addView(settings, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(header)
@@ -141,7 +141,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         column.addView(chatScroll, LinearLayout.LayoutParams(-1, dp(250)))
         content.addView(column)
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-        addBubble("assistant", "Привет! Я JARVIS 2.0. Подключи ChatGPT через ⚙, чтобы начать свободный разговор.")
+        addBubble("assistant", "Привет! Я JARVIS 2.0. Подключи Gemini через ⚙, чтобы начать свободный разговор.")
 
         val composer = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -198,11 +198,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         history.add("user" to text)
         while (history.size > 16) history.removeAt(0)
         if (endpoint.isBlank()) {
-            addBubble("assistant", "ChatGPT ещё не подключён. Нажми ⚙ и укажи адрес защищённого сервера. API-ключ нельзя хранить в APK.")
-            status.text = "CHATGPT NOT CONNECTED"
+            addBubble("assistant", "Google Gemini ещё не подключён. Нажми ⚙ и укажи адрес защищённого сервера. API-ключ нельзя хранить в APK.")
+            status.text = "GEMINI NOT CONNECTED"
             return
         }
-        status.text = "CHATGPT THINKING..."
+        status.text = "GEMINI THINKING..."
         send.isEnabled = false
         worker.execute {
             var conn: HttpURLConnection? = null
@@ -230,12 +230,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     history.add("assistant" to reply)
                     while (history.size > 16) history.removeAt(0)
                     addBubble("assistant", reply)
-                    status.text = "SYSTEM ONLINE  •  CHATGPT CONNECTED"
+                    status.text = "SYSTEM ONLINE  •  GEMINI CONNECTED"
                     tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    addBubble("assistant", "Не удалось связаться с ChatGPT. Проверь сервер и интернет. " + (e.message ?: ""))
+                    addBubble("assistant", "Не удалось связаться с Gemini. Проверь сервер и интернет. " + (e.message ?: ""))
                     status.text = "CONNECTION ERROR"
                 }
             } finally {
@@ -267,13 +267,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         box.addView(url)
         box.addView(token)
         AlertDialog.Builder(this)
-            .setTitle("Подключение ChatGPT")
-            .setMessage("Вставь HTTPS-адрес своего сервера. Секретный OpenAI API-ключ должен храниться только на сервере.")
+            .setTitle("Подключение Google Gemini")
+            .setMessage("Вставь HTTPS-адрес своего сервера. Секретный Gemini API-ключ должен храниться только на сервере.")
             .setView(box)
             .setPositiveButton("Сохранить") { _, _ ->
                 prefs.edit().putString("endpoint", url.text.toString().trim())
                     .putString("token", token.text.toString().trim()).apply()
-                status.text = if (url.text.toString().isBlank()) "CHATGPT NOT CONNECTED" else "SERVER SAVED"
+                status.text = if (url.text.toString().isBlank()) "GEMINI NOT CONNECTED" else "SERVER SAVED"
                 addBubble("assistant", "Настройки подключения сохранены.")
             }
             .setNegativeButton("Отмена", null)
