@@ -3,6 +3,7 @@ extends CanvasLayer
 func _ready() -> void:
     var root := Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(root)
     var title := Label.new()
     title.text = "JARVIS CITY  •  ALPHA"
@@ -11,7 +12,7 @@ func _ready() -> void:
     title.add_theme_color_override("font_color", Color(0.55, 0.88, 1.0))
     root.add_child(title)
     var note := Label.new()
-    note.text = "ТЕСТОВЫЙ РАЙОН  |  WASD / ЭКРАННЫЕ КНОПКИ"
+    note.text = "ЛЕВАЯ СТОРОНА — ДВИЖЕНИЕ  |  ПРАВАЯ — ПОВОРОТ КАМЕРЫ"
     note.position = Vector2(18, 42)
     note.add_theme_font_size_override("font_size", 12)
     note.add_theme_color_override("font_color", Color(0.82, 0.88, 0.92))
