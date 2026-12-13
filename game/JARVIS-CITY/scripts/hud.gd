@@ -1,5 +1,53 @@
 extends CanvasLayer
 
+class VirtualJoystick extends Control:
+    signal changed(value: Vector2)
+    var knob := Vector2.ZERO
+    var active_touch := -1
+    var radius := 68.0
+
+    func _ready() -> void:
+        mouse_filter = Control.MOUSE_FILTER_STOP
+        custom_minimum_size = Vector2(160, 160)
+        queue_redraw()
+
+    func _draw() -> void:
+        var center := size * 0.5
+        draw_circle(center, radius + 8.0, Color(0.06, 0.12, 0.2, 0.42))
+        draw_arc(center, radius, 0.0, TAU, 64, Color(0.55, 0.78, 1.0, 0.72), 3.0)
+        draw_circle(center + knob, 29.0, Color(0.3, 0.68, 1.0, 0.78))
+        draw_arc(center + knob, 29.0, 0.0, TAU, 48, Color(0.82, 0.94, 1.0, 0.9), 2.0)
+
+    func _gui_input(event: InputEvent) -> void:
+        if event is InputEventScreenTouch:
+            if event.pressed and active_touch == -1:
+                active_touch = event.index
+                _set_knob(event.position)
+            elif not event.pressed and event.index == active_touch:
+                active_touch = -1
+                knob = Vector2.ZERO
+                changed.emit(Vector2.ZERO)
+                queue_redraw()
+        elif event is InputEventScreenDrag and event.index == active_touch:
+            _set_knob(event.position)
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+            if event.pressed:
+                active_touch = -2
+                _set_knob(event.position)
+            elif active_touch == -2:
+                active_touch = -1
+                knob = Vector2.ZERO
+                changed.emit(Vector2.ZERO)
+                queue_redraw()
+        elif event is InputEventMouseMotion and active_touch == -2:
+            _set_knob(event.position)
+
+    func _set_knob(point: Vector2) -> void:
+        var offset := point - size * 0.5
+        knob = offset.limit_length(radius)
+        changed.emit(Vector2(knob.x / radius, -knob.y / radius))
+        queue_redraw()
+
 func _ready() -> void:
     var root := Control.new()
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,10 +84,13 @@ func _ready() -> void:
     stats_timer.autostart = true
     root.add_child(stats_timer)
 
-    _make_hold_button(root, "▲", Vector2(88, -170), "move_forward", Control.PRESET_BOTTOM_LEFT)
-    _make_hold_button(root, "▼", Vector2(88, -62), "move_back", Control.PRESET_BOTTOM_LEFT)
-    _make_hold_button(root, "◀", Vector2(18, -116), "move_left", Control.PRESET_BOTTOM_LEFT)
-    _make_hold_button(root, "▶", Vector2(158, -116), "move_right", Control.PRESET_BOTTOM_LEFT)
+    var joystick := VirtualJoystick.new()
+    joystick.name = "MovementJoystick"
+    joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    joystick.position = Vector2(24, -190)
+    joystick.size = Vector2(160, 160)
+    joystick.changed.connect(_apply_joystick)
+    root.add_child(joystick)
     _make_hold_button(root, "БЕГ", Vector2(-126, -94), "sprint", Control.PRESET_BOTTOM_RIGHT)
     _make_hold_button(root, "УДАР", Vector2(-205, -94), "punch", Control.PRESET_BOTTOM_RIGHT)
     _make_hold_button(root, "ВВЕРХ", Vector2(-126, -170), "fly_up", Control.PRESET_BOTTOM_RIGHT)
@@ -70,3 +121,16 @@ func _make_hold_button(parent: Control, caption: String, offset: Vector2, action
     button.button_down.connect(func(): Input.action_press(action))
     button.button_up.connect(func(): Input.action_release(action))
     parent.add_child(button)
+
+func _apply_joystick(value: Vector2) -> void:
+    _set_move_action("move_left", value.x < -0.22)
+    _set_move_action("move_right", value.x > 0.22)
+    _set_move_action("move_forward", value.y > 0.22)
+    _set_move_action("move_back", value.y < -0.22)
+
+func _set_move_action(action: String, pressed: bool) -> void:
+    if pressed:
+        if not Input.is_action_pressed(action):
+            Input.action_press(action)
+    elif Input.is_action_pressed(action):
+        Input.action_release(action)
