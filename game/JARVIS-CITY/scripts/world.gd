@@ -6,6 +6,9 @@ var _glass_material: StandardMaterial3D
 var _traffic: Array[Dictionary] = []
 var _pedestrians: Array[Dictionary] = []
 var _simulation_time := 0.0
+var _npc_tick := 0.0
+const NPC_UPDATE_STEP := 0.1
+const WORLD_DRAW_DISTANCE := 210.0
 
 const CITY_LIMIT := 240.0
 const ROAD_STEP := 48.0
@@ -32,11 +35,16 @@ func _process(delta: float) -> void:
             node.position.z += speed * delta
             if node.position.z > CITY_LIMIT:
                 node.position.z = -CITY_LIMIT
+    _npc_tick += delta
+    if _npc_tick < NPC_UPDATE_STEP:
+        return
+    var npc_delta := _npc_tick
+    _npc_tick = 0.0
     for person in _pedestrians:
         var node: Node3D = person["node"]
         var direction: Vector3 = person["direction"]
-        node.position += direction * float(person["speed"]) * delta
-        var phase: float = float(person["phase"]) + delta * 7.0
+        node.position += direction * float(person["speed"]) * npc_delta
+        var phase: float = float(person["phase"]) + npc_delta * 7.0
         person["phase"] = phase
         var swing := sin(phase) * 0.42
         (person["left_leg"] as Node3D).rotation.x = swing
@@ -77,7 +85,7 @@ func _setup_lighting() -> void:
     sun.light_color = Color(1.0, 0.88, 0.72)
     sun.light_energy = 1.35
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 85.0
+    sun.directional_shadow_max_distance = 48.0
     add_child(sun)
 
     _window_material = StandardMaterial3D.new()
@@ -123,6 +131,9 @@ func _add_box(size: Vector3, pos: Vector3, color: Color, solid: bool = true, par
     mesh.size = size
     mesh_instance.mesh = mesh
     mesh_instance.material_override = _material(color, metallic, roughness)
+    mesh_instance.visibility_range_end = WORLD_DRAW_DISTANCE
+    if not solid:
+        mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     holder.add_child(mesh_instance)
     (self if parent == null else parent).add_child(holder)
     return holder
@@ -149,6 +160,8 @@ func _add_window(parent: Node3D, size: Vector3, pos: Vector3) -> void:
     pane.mesh = mesh
     pane.position = pos
     pane.material_override = _window_material
+    pane.visibility_range_end = WORLD_DRAW_DISTANCE
+    pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     parent.add_child(pane)
 
 func _add_building(center: Vector3, height: float, color: Color, style: int) -> void:
@@ -227,6 +240,8 @@ func _car_box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, metalli
     mesh_instance.mesh = mesh
     mesh_instance.position = pos
     mesh_instance.material_override = _material(color, metallic, 0.3)
+    mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mesh_instance.visibility_range_end = WORLD_DRAW_DISTANCE
     parent.add_child(mesh_instance)
 
 func _spawn_car(pos: Vector3, axis: int, speed: float, color: Color) -> void:
@@ -249,6 +264,8 @@ func _spawn_car(pos: Vector3, axis: int, speed: float, color: Color) -> void:
             wheel.rotation.z = PI * 0.5
             wheel.position = Vector3(wx, 0.38, wz)
             wheel.material_override = _material(Color(0.025, 0.028, 0.032), 0.05, 0.9)
+            wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            wheel.visibility_range_end = WORLD_DRAW_DISTANCE
             car.add_child(wheel)
     for side in [-1.0, 1.0]:
         _car_box(car, Vector3(0.16, 0.2, 0.12), Vector3(2.22, 0.82, side * 0.62), Color(1.0, 0.82, 0.48))
@@ -257,12 +274,12 @@ func _spawn_car(pos: Vector3, axis: int, speed: float, color: Color) -> void:
 
 func _spawn_traffic() -> void:
     var paints: Array[Color] = [Color(0.72, 0.08, 0.055), Color(0.08, 0.2, 0.72), Color(0.78, 0.79, 0.8), Color(0.08, 0.09, 0.11), Color(0.72, 0.55, 0.12), Color(0.12, 0.42, 0.28)]
-    for i in range(12):
+    for i in range(6):
         var lane := -3.0 if i % 2 == 0 else 3.0
         var z := float((i % 4) - 2) * ROAD_STEP + lane
         var x := -CITY_LIMIT + float(i) * 38.0
         _spawn_car(Vector3(x, 0.0, z), 0, 7.0 + float(i % 3), paints[i % paints.size()])
-    for i in range(8):
+    for i in range(4):
         var lane := -3.0 if i % 2 == 0 else 3.0
         var x := float((i % 4) - 2) * ROAD_STEP + lane
         var z := -CITY_LIMIT + float(i) * 48.0
@@ -273,6 +290,8 @@ func _person_part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color) -> Mes
     part.mesh = mesh
     part.position = pos
     part.material_override = _material(color, 0.05, 0.78)
+    part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    part.visibility_range_end = WORLD_DRAW_DISTANCE
     parent.add_child(part)
     return part
 
@@ -313,7 +332,7 @@ func _spawn_pedestrian(pos: Vector3, color: Color) -> void:
 
 func _spawn_pedestrians() -> void:
     var clothes: Array[Color] = [Color(0.12, 0.28, 0.68), Color(0.55, 0.12, 0.1), Color(0.12, 0.42, 0.28), Color(0.3, 0.3, 0.34), Color(0.68, 0.42, 0.12)]
-    for i in range(24):
+    for i in range(12):
         var block_x := float((i % 8) - 4) * ROAD_STEP + 13.0
         var block_z := float((i / 8) - 1) * ROAD_STEP + 13.0
         var side := -1.0 if i % 2 == 0 else 1.0
