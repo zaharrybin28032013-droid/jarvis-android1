@@ -79,7 +79,14 @@ class JarvisWakeService : Service() {
                 return@postDelayed
             }
             try {
-                if (recognizer == null) recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                if (recognizer == null) {
+                    recognizer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+                        SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                    } else {
+                        SpeechRecognizer.createSpeechRecognizer(this)
+                    }
+                }
                 recognizer?.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: android.os.Bundle?) {
                         updateNotification(if (commandStage) "Слушаю вашу команду" else "Ожидаю слово «Джарвис»")
@@ -93,8 +100,11 @@ class JarvisWakeService : Service() {
                         listenAgain(if (commandStage) 500 else 900)
                     }
                     override fun onResults(results: android.os.Bundle?) {
-                        val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty().trim()
+                        val alternatives = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                        val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+                        val bestIndex = if (confidence != null && confidence.size == alternatives.size)
+                            confidence.indices.maxByOrNull { confidence[it] } ?: 0 else 0
+                        val phrase = alternatives.getOrNull(bestIndex).orEmpty().trim()
                         val normalized = phrase.lowercase(Locale.ROOT).replace("ё", "е")
                         if (commandStage) {
                             commandStage = false
@@ -112,14 +122,18 @@ class JarvisWakeService : Service() {
                             } else listenAgain(450)
                         }
                     }
-                    override fun onPartialResults(partialResults: android.os.Bundle?) {}
+                    override fun onPartialResults(partialResults: android.os.Bundle?) {
+                        // Частичные результаты намеренно не выполняем: ждём финальную фразу
+                        // после установленной паузы тишины, чтобы не обрезать команду.
+                    }
                     override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
                 })
                 val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                     // Завершать фразу команды только после двух секунд тишины.
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
