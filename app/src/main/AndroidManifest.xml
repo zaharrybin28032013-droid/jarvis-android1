@@ -2,7 +2,7 @@
     <queries>
         <package android:name="ru.yandex.yandexmaps"/>
         <package android:name="ru.vk.music"/>
-        <package android:name="com.vkontakte.android"/>
+
     </queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
