@@ -68,29 +68,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         background = panel(Color.rgb(4, 34, 54))
     }
 
+    private lateinit var homePage: LinearLayout
+    private lateinit var chatPage: LinearLayout
+    private lateinit var homeTab: Button
+    private lateinit var chatTab: Button
+
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(6), dp(14), dp(10))
+            setPadding(dp(14), dp(6), dp(14), dp(8))
             setBackgroundColor(Color.rgb(1, 8, 17))
         }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         header.addView(TextView(this).apply {
             text = "J.A.R.V.I.S."
-            textSize = 27f
+            textSize = 26f
             letterSpacing = 0.12f
             setTextColor(cyan)
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
         val settings = iconButton("⚙", "Настройки Groq")
         settings.setOnClickListener { connectionSettings() }
         header.addView(settings, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(header)
 
-        val content = ScrollView(this)
-        val column = LinearLayout(this).apply {
+        val pages = FrameLayout(this)
+        homePage = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val homeScroll = ScrollView(this)
+        val homeContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(6), 0, dp(8))
         }
         status = TextView(this).apply {
             text = "SYSTEM ONLINE  •  AI STANDBY"
@@ -98,16 +106,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             letterSpacing = 0.13f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, dp(2))
+            setPadding(0, dp(8), 0, dp(6))
         }
-        column.addView(status)
-        column.addView(ReactorView(), LinearLayout.LayoutParams(-1, dp(205)))
-        column.addView(TextView(this).apply {
-            text = "Я слушаю. Спроси меня о чём угодно."
-            textSize = 15f
-            setTextColor(Color.WHITE)
+        homeContent.addView(status)
+        homeContent.addView(ReactorView(), LinearLayout.LayoutParams(-1, dp(250)))
+        homeContent.addView(TextView(this).apply {
+            text = "ДОБРО ПОЖАЛОВАТЬ, СЭР"
+            textSize = 13f
+            letterSpacing = 0.12f
+            setTextColor(cyan)
             gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, dp(12))
+            setPadding(0, dp(8), 0, dp(18))
+        })
+        homeContent.addView(TextView(this).apply {
+            text = "БЫСТРЫЙ ДОСТУП"
+            textSize = 11f
+            letterSpacing = 0.16f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.START
+            setPadding(dp(4), dp(6), dp(4), dp(10))
         })
         val shortcuts = LinearLayout(this).apply { gravity = Gravity.CENTER }
         val actions = listOf(
@@ -117,38 +134,51 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Triple("◷", "Время", { sayTime() })
         )
         actions.forEach { a ->
-            val b = iconButton(a.first, a.second)
+            val b = iconButton(a.first, a.second).apply { textSize = 23f }
             b.setOnClickListener { a.third.invoke() }
-            shortcuts.addView(b, LinearLayout.LayoutParams(0, dp(50), 1f).apply {
+            shortcuts.addView(b, LinearLayout.LayoutParams(0, dp(64), 1f).apply {
                 setMargins(dp(3), 0, dp(3), dp(8))
             })
         }
-        column.addView(shortcuts)
-        column.addView(TextView(this).apply {
-            text = "ДИАЛОГ С ИИ"
-            textSize = 11f
+        homeContent.addView(shortcuts)
+        homeContent.addView(TextView(this).apply {
+            text = "Перейди во вкладку «ИИ ЧАТ», чтобы поговорить с JARVIS."
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(18), dp(8), dp(12))
+        })
+        homeScroll.addView(homeContent)
+        homePage.addView(homeScroll, LinearLayout.LayoutParams(-1, -1))
+        pages.addView(homePage, FrameLayout.LayoutParams(-1, -1))
+
+        chatPage = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        chatPage.addView(TextView(this).apply {
+            text = "JARVIS AI  •  ЧАТ"
+            textSize = 12f
             letterSpacing = 0.16f
             setTextColor(cyan)
-            gravity = Gravity.START
-            setPadding(dp(4), dp(8), dp(4), dp(6))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(8))
         })
         chatScroll = ScrollView(this).apply {
             background = panel(Color.rgb(3, 18, 31))
             setPadding(dp(8), dp(8), dp(8), dp(8))
+            isFillViewport = true
         }
         chat = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         chatScroll.addView(chat)
-        column.addView(chatScroll, LinearLayout.LayoutParams(-1, dp(250)))
-        content.addView(column)
-        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-        addBubble("assistant", "Привет! Я JARVIS 2.0. Подключи Groq через ⚙, чтобы начать свободный разговор.")
+        chatPage.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val composer = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(8), 0, dp(8))
         }
         messageInput = EditText(this).apply {
-            hint = "Спроси что-нибудь..."
+            hint = "Спросите JARVIS..."
             textSize = 14f
             maxLines = 3
             imeOptions = EditorInfo.IME_ACTION_SEND
@@ -167,8 +197,45 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val mic = iconButton("🎙", "Голосовой ввод")
         mic.setOnClickListener { listenOnce() }
         composer.addView(mic, LinearLayout.LayoutParams(dp(48), dp(50)).apply { setMargins(dp(5), 0, 0, 0) })
-        root.addView(composer)
+        chatPage.addView(composer)
+        pages.addView(chatPage, FrameLayout.LayoutParams(-1, -1))
+        root.addView(pages, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, 0)
+            background = panel(Color.rgb(2, 17, 29))
+        }
+        homeTab = Button(this).apply {
+            text = "⌂  ГЛАВНАЯ"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(cyan)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setOnClickListener { showPage(false) }
+        }
+        chatTab = Button(this).apply {
+            text = "✧  ИИ ЧАТ"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            setOnClickListener { showPage(true) }
+        }
+        bottom.addView(homeTab, LinearLayout.LayoutParams(0, dp(52), 1f))
+        bottom.addView(chatTab, LinearLayout.LayoutParams(0, dp(52), 1f))
+        root.addView(bottom)
         setContentView(root)
+        addBubble("assistant", "Приветствую. Я JARVIS. Чем могу помочь?")
+        showPage(false)
+    }
+
+    private fun showPage(showChat: Boolean) {
+        homePage.visibility = if (showChat) View.GONE else View.VISIBLE
+        chatPage.visibility = if (showChat) View.VISIBLE else View.GONE
+        homeTab.setTextColor(if (showChat) Color.LTGRAY else cyan)
+        chatTab.setTextColor(if (showChat) cyan else Color.LTGRAY)
     }
 
     private fun addBubble(role: String, text: String) {
@@ -350,7 +417,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(code: Int) {
-        if (code == TextToSpeech.SUCCESS) tts.language = Locale("ru", "RU")
+        if (code == TextToSpeech.SUCCESS) {
+            val result = tts.setLanguage(Locale("ru", "RU"))
+            if (result >= TextToSpeech.LANG_AVAILABLE) {
+                val russianVoices = tts.voices?.filter {
+                    it.locale.language == "ru" && (it.locale.country.isEmpty() || it.locale.country == "RU")
+                }.orEmpty()
+                val bestVoice = russianVoices.maxByOrNull {
+                    it.quality * 10 + if (it.isNetworkConnectionRequired) 1 else 0
+                }
+                if (bestVoice != null) tts.voice = bestVoice
+                tts.setSpeechRate(0.92f)
+                tts.setPitch(0.92f)
+            }
+        }
     }
 
     override fun onDestroy() {
