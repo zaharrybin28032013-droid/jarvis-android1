@@ -7,7 +7,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      CMAKE_BUILD_PARALLEL_LEVEL: 1
+      GRADLE_OPTS: -Xmx5g -XX:MaxMetaspaceSize=1g
     steps:
       - uses: actions/checkout@v4
       - name: Checkout llama.cpp native engine
@@ -27,7 +28,7 @@ jobs:
           wget -q https://services.gradle.org/distributions/gradle-8.13-bin.zip
           unzip -q gradle-8.13-bin.zip
       - name: Build debug APK with local llama.cpp
-        run: ./gradle-8.13/bin/gradle --no-daemon --max-workers=2 clean assembleDebug --stacktrace --info
+        run: ./gradle-8.13/bin/gradle --no-daemon --max-workers=1 clean assembleDebug --stacktrace --info
       - uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Android-APK
