@@ -131,7 +131,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             Triple("⌖", "Карты", { launchMaps() }),
             Triple("♫", "Музыка", { launchMusic() }),
             Triple("▣", "Камера", { launchCamera() }),
-            Triple("◷", "Время", { sayTime() })
+            Triple("◷", "Время", { sayTime() }),
+            Triple("▦", "Приложения", { showInstalledApps() })
         )
         actions.forEach { a ->
             val b = iconButton(a.first, a.second).apply { textSize = 23f }
@@ -354,6 +355,24 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://m.youtube.com"))) }
                 catch (_: Exception) { speak("Не удалось открыть YouTube.") }
             }
+            command.startsWith("открой приложение ") ||
+                command.startsWith("запусти приложение ") ||
+                command.startsWith("открой ") ||
+                command.startsWith("запусти ") ||
+                command.startsWith("включи ") -> {
+                val appName = command
+                    .removePrefix("открой приложение ")
+                    .removePrefix("запусти приложение ")
+                    .removePrefix("открой ")
+                    .removePrefix("запусти ")
+                    .removePrefix("включи ")
+                    .trim()
+                if (appName.isBlank()) {
+                    speak("Назовите приложение.")
+                } else {
+                    launchApplication(appName)
+                }
+            }
             else -> return false
         }
         status.text = "SYSTEM ONLINE  •  OFFLINE COMMAND"
@@ -441,6 +460,66 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun sayTime() {
         speak("Сейчас " + SimpleDateFormat("HH:mm, d MMMM yyyy", Locale("ru")).format(Date()))
+    }
+
+    // Список приложений, которые Android разрешает запускать из стороннего приложения.
+    private fun launcherApps(): List<android.content.pm.ResolveInfo> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return packageManager.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
+    }
+
+    private fun showInstalledApps() {
+        val apps = launcherApps()
+        if (apps.isEmpty()) {
+            speak("Не удалось получить список приложений.")
+            return
+        }
+        val labels = apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ")
+            .setItems(labels) { _, which ->
+                val selected = apps[which]
+                val launch = packageManager.getLaunchIntentForPackage(selected.activityInfo.packageName)
+                if (launch != null) {
+                    speak("Запускаю " + labels[which])
+                    startActivity(launch)
+                } else {
+                    speak("Это приложение нельзя запустить обычным способом.")
+                }
+            }
+            .setNegativeButton("Закрыть", null)
+            .show()
+    }
+
+    private fun launchApplication(requestedName: String) {
+        val apps = launcherApps()
+        val target = requestedName.lowercase(Locale.ROOT).replace("ё", "е").trim()
+        val match = apps.firstOrNull {
+            it.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                .replace("ё", "е").trim() == target
+        } ?: apps.firstOrNull {
+            val label = it.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                .replace("ё", "е")
+            label.contains(target) || target.contains(label)
+        }
+        if (match == null) {
+            speak("Не нашёл приложение " + requestedName + ". Открой список приложений на главной странице.")
+            return
+        }
+        val label = match.loadLabel(packageManager).toString()
+        val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName)
+        if (launch == null) {
+            speak("У приложения " + label + " нет доступной кнопки запуска.")
+            return
+        }
+        try {
+            speak("Открываю " + label)
+            startActivity(launch)
+        } catch (_: Exception) {
+            speak("Не получилось открыть " + label)
+        }
     }
 
     private fun launchMaps() {
