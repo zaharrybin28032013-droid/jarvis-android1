@@ -4,13 +4,13 @@ plugins {
 }
 android {
     namespace = "com.jarvis.assistant"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.jarvis.assistant"
-        minSdk = 23
+        minSdk = 33
         targetSdk = 28
-        versionCode = 5
-        versionName = "4.0"
+        versionCode = 6
+        versionName = "4.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -19,4 +19,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+dependencies {
+    implementation(project(":jarvis-llama"))
 }
