@@ -7,7 +7,7 @@ run/main_scene="res://scenes/main.tscn"
 [display]
 window/size/viewport_width=960
 window/size/viewport_height=540
-window/handheld/orientation=1
+window/handheld/orientation=0
 window/stretch/mode="canvas_items"
 
 [rendering]
