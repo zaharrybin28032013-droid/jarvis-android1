@@ -2,7 +2,11 @@
     <queries>
         <package android:name="ru.yandex.yandexmaps"/>
         <package android:name="com.uma.musicvk"/>
-
+        <!-- Разрешаем Android показывать JARVIS список приложений с иконкой запуска. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
     </queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.CAMERA"/>
