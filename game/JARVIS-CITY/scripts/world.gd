@@ -23,6 +23,7 @@ func _ready() -> void:
     randomize()
     _setup_lighting()
     _build_city()
+    _build_starting_view()
     _build_san_andreas_regions()
     _spawn_traffic()
     _spawn_pedestrians()
@@ -561,3 +562,13 @@ func _build_san_andreas_regions() -> void:
     _add_box(Vector3(150, 1.0, 18), Vector3(-440, 2.0, 0), Color(0.36, 0.38, 0.39), false)
     for side in [-1.0, 1.0]:
         _add_box(Vector3(150, 1.3, 0.45), Vector3(-440, 3.0, side * 8.5), Color(0.48, 0.50, 0.51), false)
+
+
+func _build_starting_view() -> void:
+    # Strongly visible landmarks directly in front of the initial third-person camera.
+    _add_box(Vector3(18, 24, 18), Vector3(0, 12, -42), Color(0.34, 0.39, 0.45), true, null, 0.12, 0.82)
+    _add_box(Vector3(2.0, 18, 18.2), Vector3(-5.0, 9, -32.8), Color(0.08, 0.16, 0.22), false)
+    _add_box(Vector3(2.0, 18, 18.2), Vector3(5.0, 9, -32.8), Color(0.08, 0.16, 0.22), false)
+    _add_box(Vector3(22, 0.16, 12), Vector3(0, 0.08, -22), Color(0.045, 0.052, 0.06), false)
+    _add_box(Vector3(1.0, 0.025, 10), Vector3(0, 0.18, -22), Color(0.95, 0.82, 0.52), false)
+    _add_box(Vector3(12, 0.12, 12), Vector3(0, 0.02, 10), Color(0.25, 0.29, 0.31), false)
