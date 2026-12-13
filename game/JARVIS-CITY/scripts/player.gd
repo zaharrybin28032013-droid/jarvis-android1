@@ -20,6 +20,7 @@ var _right_leg: Node3D
 var _torso: Node3D
 var _reactor: MeshInstance3D
 var _reactor_material: StandardMaterial3D
+var _punch_timer := 0.0
 
 func _ready() -> void:
     InputMap.add_action("fly_up")
@@ -165,6 +166,7 @@ func _physics_process(delta: float) -> void:
     if direction.length() > 0.05:
         $Visual.rotation.y = lerp_angle($Visual.rotation.y, atan2(direction.x, direction.z), 9.0 * delta)
     if Input.is_action_just_pressed("punch"):
+        _punch_timer = 0.28
         var world := get_tree().get_first_node_in_group("city_world")
         if world != null:
             world.attack_nearby_pedestrian(global_position, -global_transform.basis.z)
@@ -181,10 +183,21 @@ func _process(delta: float) -> void:
         _torso.position.y = sin(_anim_time * 3.0) * 0.035
         _reactor_material.emission_energy_multiplier = 3.0 + sin(_anim_time * 8.0) * 0.7
     else:
-        var swing := sin(_anim_time * (10.0 if moving else 2.0)) * (0.62 if moving else 0.025)
-        _left_arm.rotation.x = lerp(_left_arm.rotation.x, swing, 10.0 * delta)
-        _right_arm.rotation.x = lerp(_right_arm.rotation.x, -swing, 10.0 * delta)
-        _left_leg.rotation.x = lerp(_left_leg.rotation.x, -swing, 10.0 * delta)
-        _right_leg.rotation.x = lerp(_right_leg.rotation.x, swing, 10.0 * delta)
-        _torso.position.y = (absf(sin(_anim_time * 10.0)) * 0.045 if moving else 0.0)
+        # GTA III-inspired locomotion: strong alternating poses and a firm, weighty torso.
+        var gait_speed := 8.5 if Input.is_action_pressed("sprint") else 7.0
+        var raw_pose := sin(_anim_time * gait_speed)
+        var swing := snappedf(raw_pose * (0.66 if moving else 0.02), 0.10)
+        _left_arm.rotation.x = lerp(_left_arm.rotation.x, swing * 0.78, 13.0 * delta)
+        _right_arm.rotation.x = lerp(_right_arm.rotation.x, -swing * 0.78, 13.0 * delta)
+        _left_leg.rotation.x = lerp(_left_leg.rotation.x, -swing, 13.0 * delta)
+        _right_leg.rotation.x = lerp(_right_leg.rotation.x, swing, 13.0 * delta)
+        _torso.position.y = (maxf(0.0, sin(_anim_time * gait_speed * 2.0)) * 0.055 if moving else 0.0)
+        _torso.rotation.z = lerp(_torso.rotation.z, -raw_pose * 0.025 if moving else 0.0, 9.0 * delta)
+        if _punch_timer > 0.0:
+            _punch_timer = maxf(0.0, _punch_timer - delta)
+            var punch_weight := _punch_timer / 0.28
+            _right_arm.rotation.x = lerp(_right_arm.rotation.x, -1.65, 18.0 * delta)
+            _right_arm.rotation.z = lerp(_right_arm.rotation.z, -0.22 * punch_weight, 18.0 * delta)
+        else:
+            _right_arm.rotation.z = lerp(_right_arm.rotation.z, 0.0, 12.0 * delta)
         _reactor_material.emission_energy_multiplier = 2.2 + sin(_anim_time * 4.0) * 0.35
