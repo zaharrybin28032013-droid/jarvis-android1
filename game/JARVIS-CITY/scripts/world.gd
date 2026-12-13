@@ -3,14 +3,48 @@ extends Node3D
 var _window_material: StandardMaterial3D
 var _lamp_material: StandardMaterial3D
 var _glass_material: StandardMaterial3D
+var _traffic: Array[Dictionary] = []
+var _pedestrians: Array[Dictionary] = []
+var _simulation_time := 0.0
 
 const CITY_LIMIT := 240.0
 const ROAD_STEP := 48.0
 const BUILDING_WIDTH := 18.0
 
 func _ready() -> void:
+    randomize()
     _setup_lighting()
     _build_city()
+    _spawn_traffic()
+    _spawn_pedestrians()
+
+func _process(delta: float) -> void:
+    _simulation_time += delta
+    for car in _traffic:
+        var node: Node3D = car["node"]
+        var axis: int = car["axis"]
+        var speed: float = car["speed"]
+        if axis == 0:
+            node.position.x += speed * delta
+            if node.position.x > CITY_LIMIT:
+                node.position.x = -CITY_LIMIT
+        else:
+            node.position.z += speed * delta
+            if node.position.z > CITY_LIMIT:
+                node.position.z = -CITY_LIMIT
+    for person in _pedestrians:
+        var node: Node3D = person["node"]
+        var direction: Vector3 = person["direction"]
+        node.position += direction * float(person["speed"]) * delta
+        var phase: float = float(person["phase"]) + delta * 7.0
+        person["phase"] = phase
+        var swing := sin(phase) * 0.42
+        (person["left_leg"] as Node3D).rotation.x = swing
+        (person["right_leg"] as Node3D).rotation.x = -swing
+        (person["left_arm"] as Node3D).rotation.x = -swing * 0.65
+        (person["right_arm"] as Node3D).rotation.x = swing * 0.65
+        if node.position.x > CITY_LIMIT or node.position.x < -CITY_LIMIT or node.position.z > CITY_LIMIT or node.position.z < -CITY_LIMIT:
+            node.position = person["start"]
 
 func _setup_lighting() -> void:
     var env_node := WorldEnvironment.new()
@@ -185,6 +219,105 @@ func _build_street_lamps() -> void:
             lamp.position = Vector3(float(x) + 8.0, 4.25, float(z) + 8.0)
             lamp.material_override = _lamp_material
             add_child(lamp)
+
+func _car_box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, metallic: float = 0.25) -> void:
+    var mesh_instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mesh_instance.mesh = mesh
+    mesh_instance.position = pos
+    mesh_instance.material_override = _material(color, metallic, 0.3)
+    parent.add_child(mesh_instance)
+
+func _spawn_car(pos: Vector3, axis: int, speed: float, color: Color) -> void:
+    var car := Node3D.new()
+    car.position = pos
+    if axis == 1:
+        car.rotation.y = PI * 0.5
+    add_child(car)
+    _car_box(car, Vector3(4.4, 0.72, 2.0), Vector3(0, 0.72, 0), color, 0.65)
+    _car_box(car, Vector3(2.35, 0.72, 1.72), Vector3(-0.15, 1.35, 0), color.lightened(0.12), 0.55)
+    _car_box(car, Vector3(1.95, 0.43, 1.78), Vector3(-0.15, 1.39, 0), Color(0.035, 0.11, 0.16), 0.7)
+    for wx in [-1.35, 1.35]:
+        for wz in [-1.02, 1.02]:
+            var wheel := MeshInstance3D.new()
+            var cylinder := CylinderMesh.new()
+            cylinder.top_radius = 0.38
+            cylinder.bottom_radius = 0.38
+            cylinder.height = 0.22
+            wheel.mesh = cylinder
+            wheel.rotation.z = PI * 0.5
+            wheel.position = Vector3(wx, 0.38, wz)
+            wheel.material_override = _material(Color(0.025, 0.028, 0.032), 0.05, 0.9)
+            car.add_child(wheel)
+    for side in [-1.0, 1.0]:
+        _car_box(car, Vector3(0.16, 0.2, 0.12), Vector3(2.22, 0.82, side * 0.62), Color(1.0, 0.82, 0.48))
+        _car_box(car, Vector3(0.12, 0.18, 0.12), Vector3(-2.22, 0.82, side * 0.62), Color(0.9, 0.045, 0.025))
+    _traffic.append({"node": car, "axis": axis, "speed": speed})
+
+func _spawn_traffic() -> void:
+    var paints: Array[Color] = [Color(0.72, 0.08, 0.055), Color(0.08, 0.2, 0.72), Color(0.78, 0.79, 0.8), Color(0.08, 0.09, 0.11), Color(0.72, 0.55, 0.12), Color(0.12, 0.42, 0.28)]
+    for i in range(12):
+        var lane := -3.0 if i % 2 == 0 else 3.0
+        var z := float((i % 4) - 2) * ROAD_STEP + lane
+        var x := -CITY_LIMIT + float(i) * 38.0
+        _spawn_car(Vector3(x, 0.0, z), 0, 7.0 + float(i % 3), paints[i % paints.size()])
+    for i in range(8):
+        var lane := -3.0 if i % 2 == 0 else 3.0
+        var x := float((i % 4) - 2) * ROAD_STEP + lane
+        var z := -CITY_LIMIT + float(i) * 48.0
+        _spawn_car(Vector3(x, 0.0, z), 1, 6.0 + float(i % 3), paints[(i + 2) % paints.size()])
+
+func _person_part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color) -> MeshInstance3D:
+    var part := MeshInstance3D.new()
+    part.mesh = mesh
+    part.position = pos
+    part.material_override = _material(color, 0.05, 0.78)
+    parent.add_child(part)
+    return part
+
+func _spawn_pedestrian(pos: Vector3, color: Color) -> void:
+    var person := Node3D.new()
+    person.position = pos
+    add_child(person)
+    var body_mesh := CapsuleMesh.new()
+    body_mesh.radius = 0.28
+    body_mesh.height = 1.05
+    _person_part(person, body_mesh, Vector3(0, 1.0, 0), color)
+    var head := SphereMesh.new()
+    head.radius = 0.22
+    head.height = 0.44
+    _person_part(person, head, Vector3(0, 1.72, 0), Color(0.72, 0.53, 0.39))
+    var left_leg := Node3D.new()
+    left_leg.position = Vector3(-0.14, 0.62, 0)
+    person.add_child(left_leg)
+    _person_part(left_leg, body_mesh, Vector3(0, -0.26, 0), color.darkened(0.25))
+    var right_leg := Node3D.new()
+    right_leg.position = Vector3(0.14, 0.62, 0)
+    person.add_child(right_leg)
+    _person_part(right_leg, body_mesh, Vector3(0, -0.26, 0), color.darkened(0.25))
+    var arm_mesh := CapsuleMesh.new()
+    arm_mesh.radius = 0.11
+    arm_mesh.height = 0.7
+    var left_arm := Node3D.new()
+    left_arm.position = Vector3(-0.36, 1.27, 0)
+    person.add_child(left_arm)
+    _person_part(left_arm, arm_mesh, Vector3(0, -0.28, 0), color)
+    var right_arm := Node3D.new()
+    right_arm.position = Vector3(0.36, 1.27, 0)
+    person.add_child(right_arm)
+    _person_part(right_arm, arm_mesh, Vector3(0, -0.28, 0), color)
+    var direction := Vector3(1, 0, 0) if randi() % 2 == 0 else Vector3(-1, 0, 0)
+    person.rotation.y = 0.0 if direction.x > 0 else PI
+    _pedestrians.append({"node": person, "start": pos, "direction": direction, "speed": randf_range(0.65, 1.25), "phase": randf_range(0.0, 6.0), "left_leg": left_leg, "right_leg": right_leg, "left_arm": left_arm, "right_arm": right_arm})
+
+func _spawn_pedestrians() -> void:
+    var clothes: Array[Color] = [Color(0.12, 0.28, 0.68), Color(0.55, 0.12, 0.1), Color(0.12, 0.42, 0.28), Color(0.3, 0.3, 0.34), Color(0.68, 0.42, 0.12)]
+    for i in range(24):
+        var block_x := float((i % 8) - 4) * ROAD_STEP + 13.0
+        var block_z := float((i / 8) - 1) * ROAD_STEP + 13.0
+        var side := -1.0 if i % 2 == 0 else 1.0
+        _spawn_pedestrian(Vector3(block_x + side * 3.0, 0.0, block_z), clothes[i % clothes.size()])
 
 func _build_city() -> void:
     # A clear central spawn plaza prevents the player from starting inside a building.
