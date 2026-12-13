@@ -1,48 +1,106 @@
 extends CharacterBody3D
 
-@export var walk_speed: float = 4.2
-@export var run_speed: float = 6.0
-@export var acceleration: float = 14.0
+@export var walk_speed: float = 4.5
+@export var run_speed: float = 6.5
+@export var flight_speed: float = 12.0
+@export var acceleration: float = 16.0
 @export var camera_sensitivity: float = 0.008
 @export var min_camera_pitch: float = -0.75
 @export var max_camera_pitch: float = 0.25
+
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _active_camera_touch: int = -1
 var _mouse_look_active := false
+var _flying := false
+var _anim_time := 0.0
+var _left_arm: Node3D
+var _right_arm: Node3D
+var _left_leg: Node3D
+var _right_leg: Node3D
+var _torso: Node3D
+var _reactor: MeshInstance3D
+var _reactor_material: StandardMaterial3D
 
 func _ready() -> void:
-    _build_character_model()
+    InputMap.add_action("fly_up")
+    InputMap.add_action("fly_down")
+    _build_armor_model()
 
-func _make_part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color) -> void:
-    var part := MeshInstance3D.new()
-    part.mesh = mesh
-    part.position = pos
+func set_flying(enabled: bool) -> void:
+    _flying = enabled
+    if _flying:
+        velocity.y = 0.0
+
+func _part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color, emissive: bool = false) -> MeshInstance3D:
+    var node := MeshInstance3D.new()
+    node.mesh = mesh
+    node.position = pos
     var material := StandardMaterial3D.new()
     material.albedo_color = color
-    material.roughness = 0.78
-    part.material_override = material
-    parent.add_child(part)
+    material.roughness = 0.38
+    if emissive:
+        material.emission_enabled = true
+        material.emission = color
+        material.emission_energy_multiplier = 2.2
+    node.material_override = material
+    parent.add_child(node)
+    return node
 
-func _build_character_model() -> void:
-    var visual := $Visual
-    var shirt := Color(0.08, 0.32, 0.62)
-    var pants := Color(0.075, 0.09, 0.13)
-    var skin := Color(0.78, 0.56, 0.39)
-    var torso := BoxMesh.new()
-    torso.size = Vector3(0.62, 0.78, 0.34)
-    _make_part(visual, torso, Vector3(0, 1.12, 0), shirt)
-    var head := SphereMesh.new()
-    head.radius = 0.22
-    head.height = 0.44
-    _make_part(visual, head, Vector3(0, 1.72, 0), skin)
-    var arm := BoxMesh.new()
-    arm.size = Vector3(0.19, 0.68, 0.22)
-    _make_part(visual, arm, Vector3(-0.43, 1.13, 0), shirt)
-    _make_part(visual, arm, Vector3(0.43, 1.13, 0), shirt)
-    var leg := BoxMesh.new()
-    leg.size = Vector3(0.24, 0.72, 0.27)
-    _make_part(visual, leg, Vector3(-0.17, 0.38, 0), pants)
-    _make_part(visual, leg, Vector3(0.17, 0.38, 0), pants)
+func _box(size: Vector3, color: Color) -> BoxMesh:
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    return mesh
+
+func _build_armor_model() -> void:
+    var visual: Node3D = $Visual
+    var red := Color(0.55, 0.025, 0.035)
+    var red_light := Color(0.78, 0.055, 0.045)
+    var gold := Color(0.95, 0.62, 0.12)
+    var dark := Color(0.075, 0.09, 0.12)
+    var reactor_blue := Color(0.18, 0.82, 1.0)
+
+    _torso = Node3D.new()
+    visual.add_child(_torso)
+    _part(_torso, _box(Vector3(0.72, 0.82, 0.38), red), Vector3(0, 1.12, 0), red)
+    _part(_torso, _box(Vector3(0.76, 0.16, 0.42), gold), Vector3(0, 1.53, 0), gold)
+    _part(_torso, _box(Vector3(0.5, 0.18, 0.4), red_light), Vector3(0, 0.7, 0), red_light)
+
+    var helmet := SphereMesh.new()
+    helmet.radius = 0.25
+    helmet.height = 0.5
+    _part(visual, helmet, Vector3(0, 1.78, 0), gold)
+    _part(visual, _box(Vector3(0.34, 0.13, 0.12), red), Vector3(0, 1.78, 0.205), red)
+    _part(visual, _box(Vector3(0.29, 0.045, 0.035), reactor_blue), Vector3(0, 1.82, 0.27), reactor_blue, true)
+
+    var reactor := SphereMesh.new()
+    reactor.radius = 0.14
+    reactor.height = 0.28
+    _reactor = _part(_torso, reactor, Vector3(0, 1.22, 0.215), reactor_blue, true)
+    _reactor_material = _reactor.material_override as StandardMaterial3D
+
+    _left_arm = Node3D.new()
+    _left_arm.position = Vector3(-0.48, 1.42, 0)
+    _torso.add_child(_left_arm)
+    _part(_left_arm, _box(Vector3(0.27, 0.34, 0.3), gold), Vector3(0, 0, 0), gold)
+    _part(_left_arm, _box(Vector3(0.22, 0.52, 0.24), red), Vector3(0, -0.39, 0), red)
+    _part(_left_arm, _box(Vector3(0.23, 0.18, 0.25), gold), Vector3(0, -0.72, 0), gold)
+    _right_arm = Node3D.new()
+    _right_arm.position = Vector3(0.48, 1.42, 0)
+    _torso.add_child(_right_arm)
+    _part(_right_arm, _box(Vector3(0.27, 0.34, 0.3), gold), Vector3(0, 0, 0), gold)
+    _part(_right_arm, _box(Vector3(0.22, 0.52, 0.24), red), Vector3(0, -0.39, 0), red)
+    _part(_right_arm, _box(Vector3(0.23, 0.18, 0.25), gold), Vector3(0, -0.72, 0), gold)
+
+    _left_leg = Node3D.new()
+    _left_leg.position = Vector3(-0.19, 0.72, 0)
+    visual.add_child(_left_leg)
+    _part(_left_leg, _box(Vector3(0.27, 0.62, 0.3), red), Vector3(0, -0.3, 0), red)
+    _part(_left_leg, _box(Vector3(0.3, 0.18, 0.42), gold), Vector3(0, -0.63, 0.04), gold)
+    _right_leg = Node3D.new()
+    _right_leg.position = Vector3(0.19, 0.72, 0)
+    visual.add_child(_right_leg)
+    _part(_right_leg, _box(Vector3(0.27, 0.62, 0.3), red), Vector3(0, -0.3, 0), red)
+    _part(_right_leg, _box(Vector3(0.3, 0.18, 0.42), gold), Vector3(0, -0.63, 0.04), gold)
 
 func _unhandled_input(event: InputEvent) -> void:
     var screen_size := get_viewport().get_visible_rect().size
@@ -64,18 +122,49 @@ func _rotate_camera(delta_pos: Vector2) -> void:
     pivot.rotation.x = clampf(pivot.rotation.x - delta_pos.y * camera_sensitivity, min_camera_pitch, max_camera_pitch)
 
 func _physics_process(delta: float) -> void:
-    if not is_on_floor():
-        velocity.y -= gravity * delta
-
     var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
     var camera_yaw: float = $CameraPivot.rotation.y
     var direction := Vector3(input_dir.x, 0.0, input_dir.y).rotated(Vector3.UP, camera_yaw).normalized()
-    var speed := run_speed if Input.is_action_pressed("sprint") else walk_speed
-    if direction.length() > 0.05:
-        velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
-        velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
-        $Visual.rotation.y = lerp_angle($Visual.rotation.y, atan2(direction.x, direction.z), 9.0 * delta)
+
+    if _flying:
+        var vertical := Input.get_action_strength("fly_up") - Input.get_action_strength("fly_down")
+        velocity.y = vertical * 7.0
+        if absf(vertical) < 0.05:
+            velocity.y = sin(_anim_time * 2.0) * 0.35
+        var fly_direction := direction
+        var speed := flight_speed if Input.is_action_pressed("sprint") else flight_speed * 0.72
+        velocity.x = move_toward(velocity.x, fly_direction.x * speed, acceleration * delta)
+        velocity.z = move_toward(velocity.z, fly_direction.z * speed, acceleration * delta)
     else:
-        velocity.x = move_toward(velocity.x, 0.0, acceleration * delta)
-        velocity.z = move_toward(velocity.z, 0.0, acceleration * delta)
+        if not is_on_floor():
+            velocity.y -= gravity * delta
+        var speed := run_speed if Input.is_action_pressed("sprint") else walk_speed
+        if direction.length() > 0.05:
+            velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
+            velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
+        else:
+            velocity.x = move_toward(velocity.x, 0.0, acceleration * delta)
+            velocity.z = move_toward(velocity.z, 0.0, acceleration * delta)
+
+    if direction.length() > 0.05:
+        $Visual.rotation.y = lerp_angle($Visual.rotation.y, atan2(-direction.x, -direction.z), 9.0 * delta)
     move_and_slide()
+
+func _process(delta: float) -> void:
+    _anim_time += delta
+    var moving := Vector2(velocity.x, velocity.z).length() > 0.7
+    if _flying:
+        _left_arm.rotation.x = lerp(_left_arm.rotation.x, -1.15, 7.0 * delta)
+        _right_arm.rotation.x = lerp(_right_arm.rotation.x, -1.15, 7.0 * delta)
+        _left_leg.rotation.x = lerp(_left_leg.rotation.x, 0.55, 6.0 * delta)
+        _right_leg.rotation.x = lerp(_right_leg.rotation.x, 0.55, 6.0 * delta)
+        _torso.position.y = sin(_anim_time * 3.0) * 0.035
+        _reactor_material.emission_energy_multiplier = 3.0 + sin(_anim_time * 8.0) * 0.7
+    else:
+        var swing := sin(_anim_time * (10.0 if moving else 2.0)) * (0.62 if moving else 0.025)
+        _left_arm.rotation.x = lerp(_left_arm.rotation.x, swing, 10.0 * delta)
+        _right_arm.rotation.x = lerp(_right_arm.rotation.x, -swing, 10.0 * delta)
+        _left_leg.rotation.x = lerp(_left_leg.rotation.x, -swing, 10.0 * delta)
+        _right_leg.rotation.x = lerp(_right_leg.rotation.x, swing, 10.0 * delta)
+        _torso.position.y = (absf(sin(_anim_time * 10.0)) * 0.045 if moving else 0.0)
+        _reactor_material.emission_energy_multiplier = 2.2 + sin(_anim_time * 4.0) * 0.35
