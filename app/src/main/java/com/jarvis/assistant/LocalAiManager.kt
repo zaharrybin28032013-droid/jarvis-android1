@@ -1,5 +1,6 @@
 package com.jarvis.assistant
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.StatFs
 import com.arm.aichat.AiChat
@@ -19,12 +20,14 @@ import java.security.MessageDigest
  * The model is downloaded only after the user explicitly requests installation.
  */
 object LocalAiManager {
-    private const val MODEL_FILE = "Qwen3-1.7B-Q4_K_M.gguf"
-    private const val MODEL_URL =
-        "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf"
-    private const val MODEL_SHA256 =
-        "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5"
-    private const val MODEL_BYTES = 1_280_000_000L
+    private data class ModelConfig(val fileName: String, val url: String, val sha256: String, val bytes: Long, val label: String)
+    private val SMALL_MODEL = ModelConfig("Qwen3-0.6B-Q4_K_M.gguf", "https://huggingface.co/lmstudio-community/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf", "cd47557a67d7e8f2891d98b5e1dbf2988544569fdf4f1bdb30e92b71aa61b548", 484220288L, "Qwen3 0.6B")
+    private val LARGE_MODEL = ModelConfig("Qwen3-1.7B-Q4_K_M.gguf", "https://huggingface.co/ggml-org/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf", "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5", 1280000000L, "Qwen3 1.7B")
+    private fun selectModel(context: Context): ModelConfig {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+        return if (info.totalMem >= 6L * 1024L * 1024L * 1024L && info.availMem >= 1800L * 1024L * 1024L) LARGE_MODEL else SMALL_MODEL
+    }
     private const val SYSTEM_PROMPT =
         "Ты JARVIS — персональный голосовой ИИ-помощник. Отвечай на русском языке, естественно, " +
         "доброжелательно и по делу. Учитывай контекст беседы. Не выдумывай факты и прямо говори, " +
@@ -34,8 +37,9 @@ object LocalAiManager {
     @Volatile private var loadedPath: String? = null
 
     fun hasModel(context: Context): Boolean {
-        val file = File(File(context.filesDir, "models"), MODEL_FILE)
-        return file.isFile && file.length() > 0L
+        val selected = selectModel(context)
+        val file = File(File(context.filesDir, "models"), selected.fileName)
+        return file.isFile && file.length() == selected.bytes
     }
 
     @Synchronized
@@ -45,20 +49,21 @@ object LocalAiManager {
         if (!directory.exists() && !directory.mkdirs()) {
             throw IllegalStateException("Не удалось создать папку модели.")
         }
-        val model = File(directory, MODEL_FILE)
+        val selected = selectModel(app)
+        val model = File(directory, selected.fileName)
+        onProgress("Выбрана модель: ${selected.label}.")
         val currentEngine = engine
         if (loadedPath == model.absolutePath &&
             currentEngine?.state?.value is InferenceEngine.State.ModelReady
         ) return
         if (!model.exists() || model.length() < MODEL_BYTES * 95 / 100) {
             val available = StatFs(app.filesDir.absolutePath).availableBytes
-            if (available < 1_500_000_000L) {
-                throw IllegalStateException("Нужно освободить минимум 1,5 ГБ памяти телефона.")
-            }
-            downloadModel(model, onProgress)
+            val requiredStorage = selected.bytes + 350_000_000L
+            if (available < requiredStorage) throw IllegalStateException("Нужно освободить примерно ${requiredStorage / 1_000_000L} МБ памяти телефона.")
+            downloadModel(model, selected, onProgress)
         } else {
             onProgress("Файл модели найден. Проверяю...")
-            if (sha256(model) != MODEL_SHA256) {
+            if (model.length() != selected.bytes || sha256(model) != selected.sha256) {
                 model.delete()
                 throw IllegalStateException("Файл модели повреждён. Запусти установку ещё раз.")
             }
@@ -120,13 +125,13 @@ object LocalAiManager {
         throw IllegalStateException("Локальный движок слишком долго запускается.")
     }
 
-    private fun downloadModel(destination: File, onProgress: (String) -> Unit) {
+    private fun downloadModel(destination: File, selected: ModelConfig, onProgress: (String) -> Unit) {
         val partial = File(destination.parentFile, destination.name + ".part")
         partial.delete()
         var connection: HttpURLConnection? = null
         try {
-            onProgress("Скачиваю модель Qwen3 — около 1,28 ГБ. Лучше использовать Wi-Fi.")
-            connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
+            onProgress("Скачиваю ${selected.label} — около ${selected.bytes / 1_000_000L} МБ. Лучше использовать Wi-Fi.")
+            connection = (URL(selected.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 30_000
                 readTimeout = 60_000
                 instanceFollowRedirects = true
@@ -135,7 +140,7 @@ object LocalAiManager {
             }
             val code = connection.responseCode
             if (code !in 200..299) throw IllegalStateException("Сервер модели ответил HTTP $code.")
-            val total = connection.contentLengthLong.takeIf { it > 0L } ?: MODEL_BYTES
+            val total = connection.contentLengthLong.takeIf { it > 0L } ?: selected.bytes
             BufferedInputStream(connection.inputStream, 128 * 1024).use { input ->
                 BufferedOutputStream(FileOutputStream(partial), 128 * 1024).use { output ->
                     val buffer = ByteArray(128 * 1024)
@@ -155,7 +160,7 @@ object LocalAiManager {
                 }
             }
             onProgress("Проверяю целостность модели...")
-            if (sha256(partial) != MODEL_SHA256) {
+            if (partial.length() != selected.bytes || sha256(partial) != selected.sha256) {
                 throw IllegalStateException("Контрольная сумма не совпала. Повтори загрузку.")
             }
             if (destination.exists()) destination.delete()
