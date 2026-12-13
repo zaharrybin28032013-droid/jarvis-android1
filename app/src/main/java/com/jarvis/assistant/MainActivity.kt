@@ -101,7 +101,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         setContentView(root)
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()\n\n    private fun titleText(parent: LinearLayout, value: String, size: Float, color: Int, pad: Int): TextView {
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun titleText(parent: LinearLayout, value: String, size: Float, color: Int, pad: Int): TextView {
         val view = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); includeFontPadding = true
             gravity = Gravity.CENTER
