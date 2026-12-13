@@ -21,11 +21,27 @@ var _torso: Node3D
 var _reactor: MeshInstance3D
 var _reactor_material: StandardMaterial3D
 var _punch_timer := 0.0
+var _armor_texture: NoiseTexture2D
 
 func _ready() -> void:
     InputMap.add_action("fly_up")
     InputMap.add_action("fly_down")
     InputMap.add_action("punch")
+    var armor_noise := FastNoiseLite.new()
+    armor_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    armor_noise.frequency = 0.09
+    armor_noise.fractal_octaves = 2
+    _armor_texture = NoiseTexture2D.new()
+    _armor_texture.width = 64
+    _armor_texture.height = 64
+    _armor_texture.seamless = true
+    _armor_texture.generate_mipmaps = true
+    _armor_texture.noise = armor_noise
+    var armor_ramp := Gradient.new()
+    armor_ramp.colors = PackedColorArray([Color(0.76, 0.76, 0.76), Color(1.0, 1.0, 1.0)])
+    var armor_ramp_texture := GradientTexture1D.new()
+    armor_ramp_texture.gradient = armor_ramp
+    _armor_texture.color_ramp = armor_ramp_texture
     _build_armor_model()
 
 func set_flying(enabled: bool) -> void:
@@ -39,8 +55,9 @@ func _part(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color, emissive: boo
     node.position = pos
     var material := StandardMaterial3D.new()
     material.albedo_color = color
-    material.metallic = 0.82
-    material.roughness = 0.22
+    material.albedo_texture = _armor_texture
+    material.metallic = 0.42
+    material.roughness = 0.48
     if emissive:
         material.emission_enabled = true
         material.emission = color
