@@ -19,3 +19,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Jarvis"
 include(":app")
+include(":jarvis-llama")
