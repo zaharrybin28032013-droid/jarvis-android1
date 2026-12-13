@@ -166,8 +166,8 @@ class JarvisWakeService : Service() {
 
     private fun launchApplicationFromService(requestedName: String): Boolean {
         val target = requestedName.lowercase(Locale.ROOT).replace("ё", "е")
-            .replace(Regex("[^\\\\p{L}\\\\p{N}\\\\s]"), " ")
-            .replace(Regex("\\\\s+"), " ").trim()
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
         val aliases = mapOf(
             "вк музыка" to "com.uma.musicvk",
             "музыка вк" to "com.uma.musicvk",
