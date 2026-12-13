@@ -46,6 +46,10 @@ object LocalAiManager {
             throw IllegalStateException("Не удалось создать папку модели.")
         }
         val model = File(directory, MODEL_FILE)
+        val currentEngine = engine
+        if (loadedPath == model.absolutePath &&
+            currentEngine?.state?.value is InferenceEngine.State.ModelReady
+        ) return
         if (!model.exists() || model.length() < MODEL_BYTES * 95 / 100) {
             val available = StatFs(app.filesDir.absolutePath).availableBytes
             if (available < 1_500_000_000L) {
