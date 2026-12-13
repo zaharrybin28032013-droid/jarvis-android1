@@ -27,7 +27,7 @@ jobs:
           wget -q https://services.gradle.org/distributions/gradle-8.13-bin.zip
           unzip -q gradle-8.13-bin.zip
       - name: Build debug APK with local llama.cpp
-        run: ./gradle-8.13/bin/gradle --no-daemon --max-workers=2 assembleDebug
+        run: ./gradle-8.13/bin/gradle --no-daemon --max-workers=2 clean assembleDebug --stacktrace --info
       - uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Android-APK
