@@ -16,6 +16,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Install Android SDK packages
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
@@ -35,11 +40,21 @@ jobs:
           curl -L "https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz" -o "$HOME/godot/templates.tpz"
           unzip -o "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
           cp -a "$HOME/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/${V}.stable/"
+      - name: Configure Godot Android paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
       - name: Export Android APK
         run: |
           mkdir -p "$GITHUB_WORKSPACE/game/JARVIS-CITY/build"
-          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --headless --path "$GITHUB_WORKSPACE/game/JARVIS-CITY" --editor --quit
-          "$HOME/godot/Godot_v4.4.1-stable_linux.x86_64" --headless --path "$GITHUB_WORKSPACE/game/JARVIS-CITY" --export-debug "Android" "$GITHUB_WORKSPACE/game/JARVIS-CITY/build/JARVIS-CITY.apk"
+          GODOT="$HOME/godot/Godot_v4.4.1-stable_linux.x86_64"
+          "$GODOT" --headless --editor --path "$GITHUB_WORKSPACE/game/JARVIS-CITY" --quit
+          "$GODOT" --headless --path "$GITHUB_WORKSPACE/game/JARVIS-CITY" --verbose --export-debug "Android" "$GITHUB_WORKSPACE/game/JARVIS-CITY/build/JARVIS-CITY.apk"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
