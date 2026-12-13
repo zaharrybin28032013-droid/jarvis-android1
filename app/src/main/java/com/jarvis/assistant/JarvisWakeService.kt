@@ -161,8 +161,21 @@ class JarvisWakeService : Service() {
             return
         }
         Thread {
-            val reply = getLocalReply(command) ?: getServerReply(command)
-                ?: "Я услышал: $command."
+            val prefs = getSharedPreferences("jarvis_v2", MODE_PRIVATE)
+            val reply = getLocalReply(command) ?: run {
+                if (prefs.getBoolean("local_ai_enabled", false)) {
+                    try {
+                        // Голосовой режим использует тот же локальный Qwen3, что и чат.
+                        LocalAiManager.answer(applicationContext, command)
+                    } catch (e: Exception) {
+                        getServerReply(command)
+                            ?: "Не удалось получить ответ от локального ИИ. Откройте JARVIS и проверьте установку модели. Причина: ${e.message ?: "ошибка запуска"}"
+                    }
+                } else {
+                    getServerReply(command)
+                        ?: "Для ответа на вопросы нужен ИИ. Откройте JARVIS и установите локальный ИИ в настройках."
+                }
+            }
             handler.post {
                 updateNotification(reply.take(100))
                 speakReply(reply)
