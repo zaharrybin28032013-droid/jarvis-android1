@@ -125,7 +125,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(cyan)
             gravity = Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val settings = iconButton("⚙", "Настройки Groq")
+        val settings = iconButton("⚙", "Настройки ИИ")
         settings.setOnClickListener { connectionSettings() }
         header.addView(settings, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(header)
@@ -299,26 +299,64 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val text = messageInput.text.toString().trim()
         if (text.isEmpty()) return
         messageInput.setText("")
-        val endpoint = prefs.getString("endpoint", "").orEmpty().trim()
-        val token = prefs.getString("token", "").orEmpty().trim()
         addBubble("user", text)
         history.add("user" to text)
         trimHistory()
         persistHistory()
 
-        // Сначала полностью локальный движок: команды, простые вычисления и диалог.
         if (runOfflineCommand(text)) return
         val localReply = offlineConversation(text)
         if (localReply != null) {
             speak(localReply)
-            status.text = "SYSTEM ONLINE  •  LOCAL BRAIN"
+            status.text = "SYSTEM ONLINE  •  LOCAL COMMANDS"
             return
         }
+
+        if (prefs.getBoolean("local_ai_enabled", false)) {
+            status.text = "LOCAL AI THINKING..."
+            send.isEnabled = false
+            worker.execute {
+                try {
+                    val contextPrompt = history.takeLast(12).joinToString("\\n") { (role, message) ->
+                        (if (role == "user") "Пользователь: " else "JARVIS: ") + message
+                    } + "\\nJARVIS:"
+                    val reply = LocalAiManager.answer(applicationContext, contextPrompt) { progress ->
+                        runOnUiThread { if (!activityDestroyed) status.text = progress.uppercase(Locale.ROOT) }
+                    }
+                    runOnUiThread {
+                        if (!activityDestroyed) {
+                            history.add("assistant" to reply)
+                            trimHistory()
+                            persistHistory()
+                            addBubble("assistant", reply)
+                            status.text = "SYSTEM ONLINE  •  LOCAL QWEN3"
+                            try { tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_local_reply") } catch (_: Exception) {}
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        if (!activityDestroyed) {
+                            val message = "Ошибка локального ИИ: " + (e.message ?: "неизвестная ошибка")
+                            history.add("assistant" to message)
+                            trimHistory()
+                            persistHistory()
+                            addBubble("assistant", message)
+                            status.text = "LOCAL AI ERROR"
+                        }
+                    }
+                } finally {
+                    runOnUiThread { if (!activityDestroyed) send.isEnabled = true }
+                }
+            }
+            return
+        }
+
+        val endpoint = prefs.getString("endpoint", "").orEmpty().trim()
+        val token = prefs.getString("token", "").orEmpty().trim()
         if (endpoint.isBlank()) {
-            val fallback = "Я могу продолжить разговор офлайн в пределах встроенных знаний и команд. Для более сложных вопросов мне нужна локальная языковая модель; облачный Groq не подключён."
-            history.add("assistant" to fallback)
+            val fallback = "Для сложных вопросов включи локальный ИИ в настройках. Основные команды телефона работают офлайн."
             speak(fallback)
-            status.text = "LOCAL MODE"
+            status.text = "LOCAL COMMAND MODE"
             return
         }
         status.text = "GROQ THINKING..."
@@ -346,25 +384,58 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val reply = JSONObject(raw).optString("reply").trim()
                 if (reply.isBlank()) throw Exception("Сервер вернул пустой ответ")
                 runOnUiThread {
-                    history.add("assistant" to reply)
-                    trimHistory()
-                    persistHistory()
-                    addBubble("assistant", reply)
-                    status.text = "SYSTEM ONLINE  •  GROQ CONNECTED"
-                    tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+                    if (!activityDestroyed) {
+                        history.add("assistant" to reply)
+                        trimHistory()
+                        persistHistory()
+                        addBubble("assistant", reply)
+                        status.text = "SYSTEM ONLINE  •  GROQ CONNECTED"
+                        tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    val errorReply = "Не удалось связаться с Groq. Проверь сервер и интернет. " + (e.message ?: "")
-                    history.add("assistant" to errorReply)
-                    trimHistory()
-                    persistHistory()
-                    addBubble("assistant", errorReply)
-                    status.text = "CONNECTION ERROR"
+                    if (!activityDestroyed) {
+                        val errorReply = "Не удалось связаться с Groq. Проверь сервер и интернет. " + (e.message ?: "")
+                        history.add("assistant" to errorReply)
+                        trimHistory()
+                        persistHistory()
+                        addBubble("assistant", errorReply)
+                        status.text = "CONNECTION ERROR"
+                    }
                 }
             } finally {
                 conn?.disconnect()
-                runOnUiThread { send.isEnabled = true }
+                runOnUiThread { if (!activityDestroyed) send.isEnabled = true }
+            }
+        }
+    }
+
+    private fun installLocalAi() {
+        if (send.isEnabled.not()) return
+        send.isEnabled = false
+        status.text = "PREPARING LOCAL AI..."
+        worker.execute {
+            try {
+                LocalAiManager.installAndLoad(applicationContext) { progress ->
+                    runOnUiThread { if (!activityDestroyed) status.text = progress.uppercase(Locale.ROOT) }
+                }
+                prefs.edit().putBoolean("local_ai_enabled", true).apply()
+                runOnUiThread {
+                    if (!activityDestroyed) {
+                        status.text = "SYSTEM ONLINE  •  LOCAL QWEN3"
+                        addBubble("assistant", "Локальный ИИ Qwen3 установлен и запущен. Теперь сложные вопросы обрабатываются прямо на телефоне без Groq.")
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!activityDestroyed) {
+                        status.text = "LOCAL AI INSTALL ERROR"
+                        addBubble("assistant", "Не удалось установить локальный ИИ: " + (e.message ?: "неизвестная ошибка"))
+                    }
+                }
+            } finally {
+                runOnUiThread { if (!activityDestroyed) send.isEnabled = true }
             }
         }
     }
@@ -468,18 +539,26 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
         }
+        val localMode = CheckBox(this).apply {
+            text = "Использовать локальный ИИ без интернета"
+            setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("local_ai_enabled", false)
+        }
         box.addView(url)
         box.addView(token)
+        box.addView(localMode)
         AlertDialog.Builder(this)
-            .setTitle("Подключение Groq")
-            .setMessage("Вставь HTTPS-адрес своего сервера. Секретный Groq API-ключ должен храниться только на сервере.")
+            .setTitle("Настройки ИИ")
+            .setMessage("Локальная модель Qwen3 занимает около 1,28 ГБ. Для первой загрузки нужен интернет и лучше Wi-Fi. После установки ответы будут генерироваться на телефоне. Серверный API-ключ хранится только на сервере.")
             .setView(box)
             .setPositiveButton("Сохранить") { _, _ ->
                 prefs.edit().putString("endpoint", url.text.toString().trim())
-                    .putString("token", token.text.toString().trim()).apply()
-                status.text = if (url.text.toString().isBlank()) "GROQ NOT CONNECTED" else "SERVER SAVED"
-                addBubble("assistant", "Настройки подключения сохранены.")
+                    .putString("token", token.text.toString().trim())
+                    .putBoolean("local_ai_enabled", localMode.isChecked).apply()
+                status.text = if (localMode.isChecked) "LOCAL AI SELECTED" else if (url.text.toString().isBlank()) "LOCAL COMMAND MODE" else "SERVER SAVED"
+                addBubble("assistant", "Настройки ИИ сохранены.")
             }
+            .setNeutralButton("Установить локальный ИИ") { _, _ -> installLocalAi() }
             .setNegativeButton("Отмена", null)
             .show()
     }
