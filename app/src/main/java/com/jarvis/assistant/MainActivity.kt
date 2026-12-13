@@ -304,7 +304,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (token.isNotBlank()) setRequestProperty("X-Jarvis-Token", token)
                 }
                 val msgs = JSONArray()
-                history.forEach { pair ->
+                history.takeLast(16).forEach { pair ->
                     msgs.put(JSONObject().put("role", pair.first).put("content", pair.second))
                 }
                 conn.outputStream.use { it.write(JSONObject().put("messages", msgs).toString().toByteArray(Charsets.UTF_8)) }
