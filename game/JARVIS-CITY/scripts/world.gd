@@ -41,7 +41,7 @@ func _setup_lighting() -> void:
     _lamp_material.emission = Color(1.0, 0.55, 0.18)
     _lamp_material.emission_energy_multiplier = 1.4
 
-func _add_box(size: Vector3, pos: Vector3, color: Color, solid: bool = true, parent: Node3D = self) -> Node3D:
+func _add_box(size: Vector3, pos: Vector3, color: Color, solid: bool = true, parent: Node3D = null) -> Node3D:
     var holder: Node3D
     if solid:
         holder = StaticBody3D.new()
@@ -62,7 +62,8 @@ func _add_box(size: Vector3, pos: Vector3, color: Color, solid: bool = true, par
     material.roughness = 0.82
     mesh_instance.material_override = material
     holder.add_child(mesh_instance)
-    parent.add_child(holder)
+    var target: Node3D = self if parent == null else parent
+    target.add_child(holder)
     return holder
 
 func _add_road_marking(size: Vector3, pos: Vector3) -> void:
