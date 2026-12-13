@@ -66,7 +66,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "АКТИВИРОВАТЬ ГОЛОС"
             textSize = 14f
             setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 115, 155)))
+            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 115, 155)))\n            minHeight = dp(52); minWidth = 0\n            setPadding(dp(8), dp(6), dp(8), dp(6))\n            isAllCaps = false
             setOnClickListener { if (wakeMode) stopWakeMode() else startWakeMode() }
         }
         panel.addView(listenButton, LinearLayout.LayoutParams(-1, dp(52)).apply { setMargins(0, dp(6), 0, dp(4)) })
