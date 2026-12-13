@@ -317,10 +317,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             send.isEnabled = false
             worker.execute {
                 try {
-                    val contextPrompt = history.takeLast(12).joinToString("\\n") { (role, message) ->
-                        (if (role == "user") "Пользователь: " else "JARVIS: ") + message
-                    } + "\\nJARVIS:"
-                    val reply = LocalAiManager.answer(applicationContext, contextPrompt) { progress ->
+                    val reply = LocalAiManager.answer(applicationContext, text) { progress ->
                         runOnUiThread { if (!activityDestroyed) status.text = progress.uppercase(Locale.ROOT) }
                     }
                     runOnUiThread {
