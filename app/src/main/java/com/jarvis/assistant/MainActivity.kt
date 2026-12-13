@@ -45,6 +45,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.statusBarColor = Color.rgb(2, 12, 24)
         window.navigationBarColor = Color.BLACK
         tts = TextToSpeech(this, this)
+        restoreHistory()
         buildScreen()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 10)
@@ -231,7 +232,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         bottom.addView(chatTab, LinearLayout.LayoutParams(0, dp(52), 1f))
         root.addView(bottom)
         setContentView(root)
-        addBubble("assistant", "Приветствую. Я JARVIS. Чем могу помочь?")
+        if (history.isEmpty()) {
+            addBubble("assistant", "Приветствую. Я JARVIS. Чем могу помочь?")
+        } else {
+            history.forEach { (role, message) -> addBubble(role, message) }
+        }
         showPage(false)
     }
 
@@ -267,14 +272,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val token = prefs.getString("token", "").orEmpty().trim()
         addBubble("user", text)
         history.add("user" to text)
-        while (history.size > 16) history.removeAt(0)
+        trimHistory()
+        persistHistory()
 
         // Сначала полностью локальный движок: команды, простые вычисления и диалог.
         if (runOfflineCommand(text)) return
         val localReply = offlineConversation(text)
         if (localReply != null) {
-            history.add("assistant" to localReply)
-            while (history.size > 16) history.removeAt(0)
             speak(localReply)
             status.text = "SYSTEM ONLINE  •  LOCAL BRAIN"
             return
@@ -312,14 +316,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 if (reply.isBlank()) throw Exception("Сервер вернул пустой ответ")
                 runOnUiThread {
                     history.add("assistant" to reply)
-                    while (history.size > 16) history.removeAt(0)
+                    trimHistory()
+                    persistHistory()
                     addBubble("assistant", reply)
                     status.text = "SYSTEM ONLINE  •  GROQ CONNECTED"
                     tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    addBubble("assistant", "Не удалось связаться с Groq. Проверь сервер и интернет. " + (e.message ?: ""))
+                    val errorReply = "Не удалось связаться с Groq. Проверь сервер и интернет. " + (e.message ?: "")
+                    history.add("assistant" to errorReply)
+                    trimHistory()
+                    persistHistory()
+                    addBubble("assistant", errorReply)
                     status.text = "CONNECTION ERROR"
                 }
             } finally {
@@ -496,7 +505,41 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun speak(text: String) {
         if (activityDestroyed || isFinishing) return
         addBubble("assistant", text)
+        history.add("assistant" to text)
+        trimHistory()
+        persistHistory()
         try { if (::tts.isInitialized) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis") } catch (_: Exception) {}
+    }
+
+    // История хранится локально на телефоне.
+    private fun trimHistory() {
+        while (history.size > 30) history.removeAt(0)
+    }
+
+    private fun persistHistory() {
+        try {
+            val data = JSONArray()
+            history.forEach { (role, message) ->
+                data.put(JSONObject().put("role", role).put("content", message))
+            }
+            prefs.edit().putString("chat_history", data.toString()).apply()
+        } catch (_: Exception) { }
+    }
+
+    private fun restoreHistory() {
+        try {
+            val raw = prefs.getString("chat_history", null) ?: return
+            val data = JSONArray(raw)
+            for (i in 0 until data.length()) {
+                val item = data.optJSONObject(i) ?: continue
+                val role = item.optString("role")
+                val message = item.optString("content")
+                if ((role == "user" || role == "assistant") && message.isNotBlank()) {
+                    history.add(role to message)
+                }
+            }
+            trimHistory()
+        } catch (_: Exception) { history.clear() }
     }
 
     private fun offlineConversation(input: String): String? {
