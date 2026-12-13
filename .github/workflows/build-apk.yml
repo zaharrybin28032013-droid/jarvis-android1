@@ -1,5 +1,4 @@
 name: Build JARVIS APK
-# Rebuild after JARVIS 1.1 voice and icon update
 on:
   push:
     branches: [ main ]
@@ -7,8 +6,12 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout llama.cpp native engine
+        run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git llama.cpp
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -16,14 +19,15 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "cmake;3.31.6" "ndk;29.0.13113456"
       - name: Install Gradle
         run: |
-          wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip
-          unzip -q gradle-8.7-bin.zip
-      - name: Build debug APK
-        run: ./gradle-8.7/bin/gradle assembleDebug
+          wget -q https://services.gradle.org/distributions/gradle-8.13-bin.zip
+          unzip -q gradle-8.13-bin.zip
+      - name: Build debug APK with local llama.cpp
+        run: ./gradle-8.13/bin/gradle --no-daemon --max-workers=2 assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Android-APK
