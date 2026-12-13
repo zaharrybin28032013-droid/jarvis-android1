@@ -187,7 +187,16 @@ class JarvisWakeService : Service() {
             "музыка вк" to "com.uma.musicvk",
             "яндекс карты" to "ru.yandex.yandexmaps"
         )
-        val intent = packageManager.getLaunchIntentForPackage(aliases[target] ?: "")
+        val aliasPackage = aliases[target]
+        if (aliasPackage != null && JarvisAccessibilityService.active?.launchPackage(aliasPackage) == true) return true
+        val matchInfo = packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
+            ).firstOrNull { info ->
+                val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT).replace("ё", "е")
+                label == target || label.startsWith(target) || label.contains(target)
+            }
+        if (matchInfo != null && JarvisAccessibilityService.active?.launchPackage(matchInfo.activityInfo.packageName) == true) return true
+        val intent = packageManager.getLaunchIntentForPackage(aliasPackage ?: "")
             ?: packageManager.queryIntentActivities(
                 Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
             ).firstOrNull { info ->
