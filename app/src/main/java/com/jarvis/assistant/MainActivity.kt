@@ -34,6 +34,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var messageInput: EditText
     private lateinit var send: Button
     private val worker = Executors.newSingleThreadExecutor()
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var activityDestroyed = false
     private val history = mutableListOf<Pair<String, String>>()
     private val cyan = Color.rgb(0, 220, 255)
     private val prefs by lazy { getSharedPreferences("jarvis_v2", MODE_PRIVATE) }
@@ -267,12 +269,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         history.add("user" to text)
         while (history.size > 16) history.removeAt(0)
 
-        // Базовые команды выполняются на самом телефоне и не требуют Groq или интернета.
+        // Сначала полностью локальный движок: команды, простые вычисления и диалог.
         if (runOfflineCommand(text)) return
-
+        val localReply = offlineConversation(text)
+        if (localReply != null) {
+            history.add("assistant" to localReply)
+            while (history.size > 16) history.removeAt(0)
+            speak(localReply)
+            status.text = "SYSTEM ONLINE  •  LOCAL BRAIN"
+            return
+        }
         if (endpoint.isBlank()) {
-            addBubble("assistant", "Groq ещё не подключён. Нажми ⚙ и укажи адрес защищённого сервера. API-ключ нельзя хранить в APK.")
-            status.text = "GROQ NOT CONNECTED"
+            val fallback = "Я могу продолжить разговор офлайн в пределах встроенных знаний и команд. Для более сложных вопросов мне нужна локальная языковая модель; облачный Groq не подключён."
+            history.add("assistant" to fallback)
+            speak(fallback)
+            status.text = "LOCAL MODE"
             return
         }
         status.text = "GROQ THINKING..."
@@ -318,7 +329,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun runOfflineCommand(input: String): Boolean {
+    private fun runOfflineCommand(input: String): Boolean = try {
+        runOfflineCommandInternal(input)
+    } catch (e: Exception) {
+        speak("Не удалось выполнить команду. Проверь разрешения телефона.")
+        status.text = "COMMAND ERROR"
+        true
+    }
+
+    private fun runOfflineCommandInternal(input: String): Boolean {
         val command = input.lowercase(Locale.ROOT)
             .replace("ё", "е")
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
@@ -426,6 +445,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun listenOnce() {
+        if (speechRecognizer != null) {
+            try { speechRecognizer?.cancel(); speechRecognizer?.destroy() } catch (_: Exception) {}
+            speechRecognizer = null
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 10)
             return
@@ -435,18 +458,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             return
         }
         val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        speechRecognizer = recognizer
         recognizer.setRecognitionListener(object : android.speech.RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { status.text = "LISTENING..." }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { status.text = "PROCESSING..." }
-            override fun onError(error: Int) { status.text = "SYSTEM ONLINE"; addBubble("assistant", "Не удалось распознать речь. Попробуй ещё раз.") ; recognizer.destroy() }
+            override fun onError(error: Int) { if (!activityDestroyed) { status.text = "SYSTEM ONLINE"; addBubble("assistant", "Не удалось распознать речь. Попробуй ещё раз.") }; releaseRecognizer(recognizer) }
             override fun onResults(results: Bundle?) {
                 status.text = "SYSTEM ONLINE"
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                recognizer.destroy()
-                if (phrase.isNotBlank()) {
+                releaseRecognizer(recognizer)
+                if (!activityDestroyed && phrase.isNotBlank()) {
                     messageInput.setText(phrase)
                     sendMessage()
                 }
@@ -459,14 +483,45 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
         }
         try { recognizer.startListening(intent) } catch (_: Exception) {
-            recognizer.destroy()
+            releaseRecognizer(recognizer)
             addBubble("assistant", "Не удалось включить микрофон.")
         }
     }
 
+    private fun releaseRecognizer(recognizer: SpeechRecognizer) {
+        try { recognizer.cancel(); recognizer.destroy() } catch (_: Exception) {}
+        if (speechRecognizer === recognizer) speechRecognizer = null
+    }
+
     private fun speak(text: String) {
+        if (activityDestroyed || isFinishing) return
         addBubble("assistant", text)
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        try { if (::tts.isInitialized) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis") } catch (_: Exception) {}
+    }
+
+    private fun offlineConversation(input: String): String? {
+        val q = input.lowercase(Locale.ROOT).replace("ё", "е").trim().trimEnd('.', '!', '?')
+        return when {
+            q in listOf("привет", "здравствуй", "добрый день", "доброе утро", "добрый вечер") -> "Здравствуйте. Я на связи. Можем поговорить или выполнить команду."
+            q.contains("как дела") || q == "как ты" -> "Все системы работают. Спасибо, что спросили. Чем займемся?"
+            q.contains("кто ты") || q.contains("как тебя зовут") -> "Я JARVIS, ваш локальный голосовой помощник. Основные команды и этот диалог работают прямо на телефоне."
+            q.contains("что ты умеешь") || q == "помощь" || q == "что умеешь" -> "Я умею открывать приложения, карты, музыку и камеру, управлять фонариком и громкостью, сообщать время и заряд, запускать таймеры и будильники, а также отвечать на простые разговорные вопросы."
+            q in listOf("спасибо", "благодарю") -> "Всегда к вашим услугам."
+            q.contains("ты работаешь без интернета") || q.contains("работаешь офлайн") -> "Да. Команды телефона, встроенные ответы и простые вычисления выполняются без интернета. Распознавание речи зависит от установленного на телефоне речевого сервиса."
+            q.startsWith("посчитай ") || q.startsWith("сколько будет ") || q.startsWith("вычисли ") -> calculateOffline(q)
+            else -> null
+        }
+    }
+
+    private fun calculateOffline(q: String): String {
+        val expr = q.removePrefix("посчитай ").removePrefix("сколько будет ").removePrefix("вычисли ").trim()
+            .replace("умножить на", "*").replace("разделить на", "/").replace("плюс", "+").replace("минус", "-").replace(",", ".")
+        val m = Regex("^(-?\\d+(?:\\.\\d+)?)\\s*([+*/-])\\s*(-?\\d+(?:\\.\\d+)?)$").find(expr)
+            ?: return "Пока умею считать простые выражения с двумя числами. Например: посчитай 25 умножить на 4."
+        val a = m.groupValues[1].toDoubleOrNull() ?: return "Не удалось разобрать первое число."
+        val b = m.groupValues[3].toDoubleOrNull() ?: return "Не удалось разобрать второе число."
+        val result = when (m.groupValues[2]) { "+" -> a + b; "-" -> a - b; "*" -> a * b; "/" -> if (b == 0.0) return "На ноль делить нельзя." else a / b; else -> return "Не понял знак операции." }
+        return "Ответ: " + if (result % 1.0 == 0.0) result.toLong().toString() else String.format(Locale.US, "%.4f", result).trimEnd('0').trimEnd('.')
     }
 
     private fun sayTime() {
@@ -625,7 +680,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(code: Int) {
-        if (code == TextToSpeech.SUCCESS) {
+        if (!activityDestroyed && code == TextToSpeech.SUCCESS) {
             val result = tts.setLanguage(Locale("ru", "RU"))
             if (result >= TextToSpeech.LANG_AVAILABLE) {
                 val russianVoices = tts.voices?.filter {
@@ -643,8 +698,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
+        try { speechRecognizer?.let { it.cancel(); it.destroy() } } catch (_: Exception) {}
+        speechRecognizer = null
         worker.shutdownNow()
-        if (::tts.isInitialized) tts.shutdown()
+        if (::tts.isInitialized) { try { tts.stop(); tts.shutdown() } catch (_: Exception) {} }
         super.onDestroy()
     }
 
