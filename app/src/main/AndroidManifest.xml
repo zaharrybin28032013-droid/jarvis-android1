@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="ru.yandex.yandexmaps"/>
+        <package android:name="ru.vk.music"/>
+        <package android:name="com.vkontakte.android"/>
+    </queries>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="JARVIS" android:icon="@mipmap/ic_launcher">
