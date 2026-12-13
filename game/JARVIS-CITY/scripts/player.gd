@@ -24,6 +24,7 @@ var _reactor_material: StandardMaterial3D
 func _ready() -> void:
     InputMap.add_action("fly_up")
     InputMap.add_action("fly_down")
+    InputMap.add_action("punch")
     _build_armor_model()
 
 func set_flying(enabled: bool) -> void:
@@ -163,6 +164,10 @@ func _physics_process(delta: float) -> void:
 
     if direction.length() > 0.05:
         $Visual.rotation.y = lerp_angle($Visual.rotation.y, atan2(direction.x, direction.z), 9.0 * delta)
+    if Input.is_action_just_pressed("punch"):
+        var world := get_tree().get_first_node_in_group("city_world")
+        if world != null:
+            world.attack_nearby_pedestrian(global_position, -global_transform.basis.z)
     move_and_slide()
 
 func _process(delta: float) -> void:
