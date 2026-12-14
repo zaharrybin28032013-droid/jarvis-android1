@@ -28,6 +28,12 @@ var _flight_audio: AudioStreamPlayer
 var _footstep_timer := 0.0
 
 func _ready() -> void:
+    # Explicitly activate and aim the third-person camera on Android as well as desktop.
+    var game_camera: Camera3D = $CameraPivot/Camera3D
+    game_camera.position = Vector3(0.0, 2.0, 7.5)
+    game_camera.look_at(global_position + Vector3(0.0, 1.0, -16.0), Vector3.UP)
+    game_camera.far = 1200.0
+    game_camera.make_current()
     InputMap.add_action("fly_up")
     InputMap.add_action("fly_down")
     InputMap.add_action("punch")
