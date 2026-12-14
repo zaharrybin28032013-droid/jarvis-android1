@@ -1,0 +1,38 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Concrete"]
+albedo_color = Color(0.32, 0.38, 0.43, 1)
+roughness = 0.82
+[sub_resource type="StandardMaterial3D" id="Glass"]
+albedo_color = Color(0.025, 0.12, 0.2, 1)
+metallic = 0.55
+roughness = 0.2
+[sub_resource type="BoxMesh" id="Tower"]
+size = Vector3(22, 1, 22)
+[sub_resource type="BoxMesh" id="Band"]
+size = Vector3(18, 0.18, 0.12)
+[sub_resource type="BoxMesh" id="Roof"]
+size = Vector3(23, 0.6, 23)
+[sub_resource type="BoxMesh" id="Crown"]
+size = Vector3(12, 2.5, 12)
+
+[node name="Skyscraper" type="Node3D"]
+[node name="Tower" type="MeshInstance3D" parent="."]
+mesh = SubResource("Tower")
+material_override = SubResource("Concrete")
+[node name="FrontGlass" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.1, -11.08)
+mesh = SubResource("Band")
+material_override = SubResource("Glass")
+[node name="BackGlass" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.1, 11.08)
+mesh = SubResource("Band")
+material_override = SubResource("Glass")
+[node name="Roof" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.8, 0)
+mesh = SubResource("Roof")
+material_override = SubResource("Concrete")
+[node name="Crown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.3, 0)
+mesh = SubResource("Crown")
+material_override = SubResource("Concrete")
