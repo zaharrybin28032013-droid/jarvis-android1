@@ -29,8 +29,9 @@ object LocalAiManager {
         return if (info.totalMem >= 6L * 1024L * 1024L * 1024L && info.availMem >= 1800L * 1024L * 1024L) LARGE_MODEL else SMALL_MODEL
     }
     private const val SYSTEM_PROMPT =
-        "Ты JARVIS — персональный голосовой ИИ-помощник. Отвечай на русском языке, естественно, " +
-        "доброжелательно и по делу. Учитывай контекст беседы. Не выдумывай факты и прямо говори, " +
+        "/no_think\nТы JARVIS — персональный голосовой ИИ-помощник. Отвечай на русском языке, естественно, " +
+        "доброжелательно и сразу переходи к ответу, без длинных рассуждений. Для голосовых ответов " +
+        "обычно используй 1–3 коротких предложения. Учитывай контекст беседы. Не выдумывай факты и прямо говори, " +
         "если чего-то не знаешь. Не утверждай, что выполнил действие на телефоне, если оно не было выполнено."
 
     @Volatile private var engine: InferenceEngine? = null
@@ -97,7 +98,7 @@ object LocalAiManager {
         val activeEngine = engine ?: throw IllegalStateException("Локальный движок не запущен.")
         return runBlocking {
             val answer = StringBuilder()
-            activeEngine.sendUserPrompt(prompt, 320).collect { token -> answer.append(token) }
+            activeEngine.sendUserPrompt(prompt, 160).collect { token -> answer.append(token) }
             answer.toString().trim().ifBlank {
                 throw IllegalStateException("Локальная модель не вернула ответ.")
             }
