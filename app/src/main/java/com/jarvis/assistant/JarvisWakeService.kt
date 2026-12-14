@@ -115,10 +115,7 @@ class JarvisWakeService : Service() {
                                 val command = normalized.substring(match.range.last + 1).trim()
                                 if (command.isNotBlank()) deliverCommand(command)
                                 else {
-                                    // При одном только wake word возвращаем пользователя в окно JARVIS.
-                                    // Сначала пробуем AccessibilityService (разрешённый пользователем способ
-                                    // запуска UI из фона), затем обычный launch intent как резервный вариант.
-                                    openJarvisActivity()
+                                    // Не открываем Activity: JARVIS остаётся в фоне и отвечает голосом.
                                     updateNotification("Да, сэр. Слушаю команду.")
                                     pendingCommandListening = true
                                     speakReply("Да, сэр.", "jarvis_yes_sir")
@@ -149,22 +146,6 @@ class JarvisWakeService : Service() {
                 listenAgain(1500)
             }
         }, delay)
-    }
-
-    private fun openJarvisActivity() {
-        if (JarvisAccessibilityService.active?.launchPackage(packageName) == true) return
-        val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return
-        try {
-            launchIntent.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-            )
-            startActivity(launchIntent)
-        } catch (_: Exception) {
-            // Android может запретить запуск Activity из фона, если нет нужного исключения.
-            // Уведомление JARVIS остаётся доступным для открытия вручную.
-        }
     }
 
     private fun deliverCommand(command: String) {
