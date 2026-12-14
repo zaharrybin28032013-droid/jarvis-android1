@@ -1,0 +1,47 @@
+[gd_scene load_steps=8 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Shirt"]
+albedo_color = Color(0.18, 0.32, 0.56, 1)
+roughness = 0.88
+[sub_resource type="StandardMaterial3D" id="Skin"]
+albedo_color = Color(0.72, 0.48, 0.32, 1)
+roughness = 0.9
+[sub_resource type="StandardMaterial3D" id="Pants"]
+albedo_color = Color(0.11, 0.12, 0.15, 1)
+[sub_resource type="BoxMesh" id="Torso"]
+size = Vector3(0.58, 0.72, 0.3)
+[sub_resource type="SphereMesh" id="Head"]
+radius = 0.2
+height = 0.4
+radial_segments = 8
+rings = 4
+[sub_resource type="BoxMesh" id="Limb"]
+size = Vector3(0.18, 0.55, 0.2)
+[sub_resource type="BoxMesh" id="Foot"]
+size = Vector3(0.2, 0.12, 0.32)
+
+[node name="Pedestrian" type="Node3D"]
+[node name="Torso" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.15, 0)
+mesh = SubResource("Torso")
+material_override = SubResource("Shirt")
+[node name="Head" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.68, 0)
+mesh = SubResource("Head")
+material_override = SubResource("Skin")
+[node name="LeftArm" type="MeshInstance3D" parent="."]
+position = Vector3(-0.39, 1.18, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Shirt")
+[node name="RightArm" type="MeshInstance3D" parent="."]
+position = Vector3(0.39, 1.18, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Shirt")
+[node name="LeftLeg" type="MeshInstance3D" parent="."]
+position = Vector3(-0.16, 0.43, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Pants")
+[node name="RightLeg" type="MeshInstance3D" parent="."]
+position = Vector3(0.16, 0.43, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Pants")
