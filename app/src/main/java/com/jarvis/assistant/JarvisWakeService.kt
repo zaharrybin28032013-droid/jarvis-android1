@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.pm.PackageManager
 import android.app.Service
 import android.content.Intent
-import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -31,7 +30,6 @@ class JarvisWakeService : Service() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingCommandListening = false
-    private var greetingPlayer: MediaPlayer? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -60,6 +58,7 @@ class JarvisWakeService : Service() {
             }
         }
         startForeground(NOTIFICATION_ID, notification("Ожидаю слово «Джарвис»"))
+        listenAgain(350)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -68,36 +67,7 @@ class JarvisWakeService : Service() {
             return START_NOT_STICKY
         }
         stopping = false
-        if (intent?.action == ACTION_START_WITH_GREETING) playGreeting()
-        else listenAgain(350)
         return START_STICKY
-    }
-
-    private fun playGreeting() {
-        handler.removeCallbacksAndMessages(null)
-        try { greetingPlayer?.release() } catch (_: Exception) {}
-        greetingPlayer = null
-        try {
-            val player = MediaPlayer.create(this, R.raw.jarvis_greeting)
-            if (player == null) { listenAgain(250); return }
-            greetingPlayer = player
-            player.setOnCompletionListener {
-                try { it.release() } catch (_: Exception) {}
-                greetingPlayer = null
-                listenAgain(250)
-            }
-            player.setOnErrorListener { mp, _, _ ->
-                try { mp.release() } catch (_: Exception) {}
-                greetingPlayer = null
-                listenAgain(250)
-                true
-            }
-            player.start()
-        } catch (_: Exception) {
-            try { greetingPlayer?.release() } catch (_: Exception) {}
-            greetingPlayer = null
-            listenAgain(250)
-        }
     }
 
     private fun listenAgain(delay: Long) {
@@ -351,8 +321,6 @@ class JarvisWakeService : Service() {
         getSharedPreferences("jarvis_v2", MODE_PRIVATE).edit().putBoolean("wake_service_enabled", false).apply()
         handler.removeCallbacksAndMessages(null)
         releaseRecognizer()
-        try { greetingPlayer?.stop(); greetingPlayer?.release() } catch (_: Exception) {}
-        greetingPlayer = null
         try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
         tts = null
         super.onDestroy()
@@ -362,7 +330,6 @@ class JarvisWakeService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.jarvis.assistant.STOP_WAKE_SERVICE"
-        const val ACTION_START_WITH_GREETING = "com.jarvis.assistant.START_WITH_GREETING"
         const val EXTRA_COMMAND = "jarvis_recognized_command"
         private const val CHANNEL_ID = "jarvis_wake"
         private const val NOTIFICATION_ID = 4102
