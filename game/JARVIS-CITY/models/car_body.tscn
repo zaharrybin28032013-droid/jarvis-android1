@@ -1,0 +1,52 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.12, 0.28, 0.62, 1)
+metallic = 0.58
+roughness = 0.28
+[sub_resource type="StandardMaterial3D" id="Glass"]
+albedo_color = Color(0.025, 0.08, 0.12, 1)
+metallic = 0.3
+roughness = 0.18
+[sub_resource type="StandardMaterial3D" id="Rubber"]
+albedo_color = Color(0.025, 0.028, 0.032, 1)
+roughness = 0.95
+[sub_resource type="BoxMesh" id="Chassis"]
+size = Vector3(2.1, 0.62, 4.1)
+[sub_resource type="BoxMesh" id="Cabin"]
+size = Vector3(1.72, 0.72, 2.05)
+[sub_resource type="CylinderMesh" id="Wheel"]
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.22
+radial_segments = 10
+
+[node name="CarBody" type="Node3D"]
+[node name="Chassis" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.62, 0)
+mesh = SubResource("Chassis")
+material_override = SubResource("Paint")
+[node name="Cabin" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.22, -0.1)
+mesh = SubResource("Cabin")
+material_override = SubResource("Glass")
+[node name="FrontLeftWheel" type="MeshInstance3D" parent="."]
+position = Vector3(-1.08, 0.42, -1.25)
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("Wheel")
+material_override = SubResource("Rubber")
+[node name="FrontRightWheel" type="MeshInstance3D" parent="."]
+position = Vector3(1.08, 0.42, -1.25)
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("Wheel")
+material_override = SubResource("Rubber")
+[node name="RearLeftWheel" type="MeshInstance3D" parent="."]
+position = Vector3(-1.08, 0.42, 1.25)
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("Wheel")
+material_override = SubResource("Rubber")
+[node name="RearRightWheel" type="MeshInstance3D" parent="."]
+position = Vector3(1.08, 0.42, 1.25)
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("Wheel")
+material_override = SubResource("Rubber")
