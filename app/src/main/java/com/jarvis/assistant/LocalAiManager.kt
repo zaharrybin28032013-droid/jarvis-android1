@@ -39,9 +39,11 @@ object LocalAiManager {
     @Volatile private var loadedPath: String? = null
 
     fun hasModel(context: Context): Boolean {
-        val selected = selectModel(context)
-        val file = File(File(context.filesDir, "models"), selected.fileName)
-        return file.isFile && file.length() == selected.bytes
+        val directory = File(context.filesDir, "models")
+        return listOf(SMALL_MODEL, LARGE_MODEL).any { config ->
+            val file = File(directory, config.fileName)
+            file.isFile && file.length() == config.bytes
+        }
     }
 
     @Synchronized
@@ -51,7 +53,18 @@ object LocalAiManager {
         if (!directory.exists() && !directory.mkdirs()) {
             throw IllegalStateException("Не удалось создать папку модели.")
         }
-        val selected = selectModel(app)
+        // Keep the already loaded model fixed. Available RAM drops after loading
+        // a large GGUF, so re-selecting by free RAM on every question can switch
+        // from 1.7B to 0.6B and try to load a second model into a busy native engine.
+        val pinnedName = loadedPath?.let { File(it).name }
+        val installed = listOf(LARGE_MODEL, SMALL_MODEL).firstOrNull { config ->
+            val file = File(directory, config.fileName)
+            file.isFile && file.length() == config.bytes
+        }
+        val selected = listOf(LARGE_MODEL, SMALL_MODEL)
+            .firstOrNull { it.fileName == pinnedName }
+            ?: installed
+            ?: selectModel(app)
         val model = File(directory, selected.fileName)
         onProgress("Выбрана модель: ${selected.label}.")
         val currentEngine = engine
