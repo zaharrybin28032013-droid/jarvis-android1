@@ -1,0 +1,26 @@
+[gd_scene load_steps=4 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Paint"]
+albedo_color = Color(0.78, 0.035, 0.025, 1)
+metallic = 0.35
+roughness = 0.42
+[sub_resource type="CylinderMesh" id="Body"]
+top_radius = 0.18
+bottom_radius = 0.24
+height = 0.7
+radial_segments = 8
+[sub_resource type="SphereMesh" id="Cap"]
+radius = 0.2
+height = 0.22
+radial_segments = 8
+rings = 4
+
+[node name="FireHydrant" type="Node3D"]
+[node name="Body" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.35, 0)
+mesh = SubResource("Body")
+material_override = SubResource("Paint")
+[node name="Cap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.76, 0)
+mesh = SubResource("Cap")
+material_override = SubResource("Paint")
