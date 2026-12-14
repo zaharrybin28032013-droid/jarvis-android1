@@ -27,6 +27,9 @@ shading_mode = 0
 albedo_color = Color(0.18, 0.34, 0.19, 1)
 roughness = 1.0
 
+[sub_resource type="BoxShape3D" id="BootstrapGroundCollision"]
+size = Vector3(100, 0.4, 100)
+
 [sub_resource type="BoxMesh" id="BootstrapRoadMesh"]
 size = Vector3(18, 0.12, 100)
 
@@ -108,3 +111,9 @@ rotation_degrees = Vector3(-48, -32, 0)
 light_color = Color(1, 0.92, 0.8, 1)
 light_energy = 1.8
 shadow_enabled = false
+
+[node name="BootstrapGroundBody" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, -28)
+
+[node name="BootstrapGroundCollisionShape" type="CollisionShape3D" parent="BootstrapGroundBody"]
+shape = SubResource("BootstrapGroundCollision")
