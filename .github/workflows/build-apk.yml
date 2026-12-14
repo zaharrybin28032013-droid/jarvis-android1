@@ -10,8 +10,13 @@ jobs:
       CMAKE_BUILD_PARALLEL_LEVEL: 1
     steps:
       - uses: actions/checkout@v4
-      - name: Checkout llama.cpp native engine
-        run: git clone --depth 1 https://github.com/ggml-org/llama.cpp.git llama.cpp
+      - name: Checkout pinned llama.cpp native engine
+        run: |
+          git init llama.cpp
+          git -C llama.cpp remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C llama.cpp fetch --depth 1 origin a10292098171621ff1daae85e880f6db0c0aeea4
+          git -C llama.cpp checkout --detach FETCH_HEAD
+          test "$(git -C llama.cpp rev-parse HEAD)" = "a10292098171621ff1daae85e880f6db0c0aeea4"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
