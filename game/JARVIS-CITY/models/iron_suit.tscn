@@ -1,0 +1,64 @@
+[gd_scene load_steps=8 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.58, 0.025, 0.035, 1)
+metallic = 0.65
+roughness = 0.28
+[sub_resource type="StandardMaterial3D" id="Gold"]
+albedo_color = Color(0.96, 0.58, 0.12, 1)
+metallic = 0.72
+roughness = 0.24
+[sub_resource type="StandardMaterial3D" id="Glow"]
+albedo_color = Color(0.12, 0.78, 1, 1)
+emission_enabled = true
+emission = Color(0.12, 0.78, 1, 1)
+emission_energy_multiplier = 2.4
+[sub_resource type="BoxMesh" id="Torso"]
+size = Vector3(0.72, 0.82, 0.38)
+[sub_resource type="SphereMesh" id="Helmet"]
+radius = 0.25
+height = 0.5
+radial_segments = 10
+rings = 5
+[sub_resource type="BoxMesh" id="Limb"]
+size = Vector3(0.27, 0.62, 0.3)
+[sub_resource type="SphereMesh" id="Reactor"]
+radius = 0.14
+height = 0.28
+radial_segments = 10
+rings = 5
+
+[node name="IronSuit" type="Node3D"]
+[node name="Torso" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.12, 0)
+mesh = SubResource("Torso")
+material_override = SubResource("Red")
+[node name="Helmet" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.78, 0)
+mesh = SubResource("Helmet")
+material_override = SubResource("Gold")
+[node name="Faceplate" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.78, 0.205)
+mesh = SubResource("Helmet")
+scale = Vector3(0.72, 0.3, 0.3)
+material_override = SubResource("Red")
+[node name="Reactor" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.22, 0.215)
+mesh = SubResource("Reactor")
+material_override = SubResource("Glow")
+[node name="LeftArm" type="MeshInstance3D" parent="."]
+position = Vector3(-0.48, 1.02, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Gold")
+[node name="RightArm" type="MeshInstance3D" parent="."]
+position = Vector3(0.48, 1.02, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Gold")
+[node name="LeftLeg" type="MeshInstance3D" parent="."]
+position = Vector3(-0.19, 0.4, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Red")
+[node name="RightLeg" type="MeshInstance3D" parent="."]
+position = Vector3(0.19, 0.4, 0)
+mesh = SubResource("Limb")
+material_override = SubResource("Red")
