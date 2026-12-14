@@ -39,10 +39,23 @@ class JarvisWakeService : Service() {
         tts = TextToSpeech(applicationContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
-                tts?.language = Locale("ru", "RU")
-                tts?.setSpeechRate(0.92f)
-                tts?.setPitch(0.92f)
-                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                val engine = tts
+                val languageResult = engine?.setLanguage(Locale("ru", "RU"))
+                if (engine != null && languageResult != TextToSpeech.LANG_MISSING_DATA &&
+                    languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
+                    // Prefer the best installed Russian voice that works offline.
+                    val russianVoices = engine.voices?.filter {
+                        it.locale.language == "ru" &&
+                            (it.locale.country.isEmpty() || it.locale.country == "RU")
+                    }.orEmpty()
+                    val offlineVoice = russianVoices
+                        .filter { !it.isNetworkConnectionRequired }
+                        .maxByOrNull { it.quality }
+                    if (offlineVoice != null) engine.voice = offlineVoice
+                    engine.setSpeechRate(0.92f)
+                    engine.setPitch(0.92f)
+                }
+                engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
                     override fun onDone(id: String?) {
                         if (id == "jarvis_yes_sir" && pendingCommandListening) {
