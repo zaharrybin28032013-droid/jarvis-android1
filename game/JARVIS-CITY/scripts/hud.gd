@@ -18,29 +18,34 @@ class VirtualJoystick extends Control:
         draw_circle(center + knob, 29.0, Color(0.3, 0.68, 1.0, 0.78))
         draw_arc(center + knob, 29.0, 0.0, TAU, 48, Color(0.82, 0.94, 1.0, 0.9), 2.0)
 
-    func _gui_input(event: InputEvent) -> void:
+    func _input(event: InputEvent) -> void:
+        # Read screen touches directly: on Android GUI touch coordinates can be
+        # transformed by the viewport, so convert the global point ourselves.
         if event is InputEventScreenTouch:
-            if event.pressed and active_touch == -1:
+            if event.pressed and active_touch == -1 and get_global_rect().has_point(event.position):
                 active_touch = event.index
-                _set_knob(event.position)
+                _set_knob(event.position - global_position)
+                get_viewport().set_input_as_handled()
             elif not event.pressed and event.index == active_touch:
                 active_touch = -1
                 knob = Vector2.ZERO
                 changed.emit(Vector2.ZERO)
                 queue_redraw()
+                get_viewport().set_input_as_handled()
         elif event is InputEventScreenDrag and event.index == active_touch:
-            _set_knob(event.position)
+            _set_knob(event.position - global_position)
+            get_viewport().set_input_as_handled()
         elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-            if event.pressed:
+            if event.pressed and get_global_rect().has_point(event.position):
                 active_touch = -2
-                _set_knob(event.position)
-            elif active_touch == -2:
+                _set_knob(event.position - global_position)
+            elif not event.pressed and active_touch == -2:
                 active_touch = -1
                 knob = Vector2.ZERO
                 changed.emit(Vector2.ZERO)
                 queue_redraw()
         elif event is InputEventMouseMotion and active_touch == -2:
-            _set_knob(event.position)
+            _set_knob(event.position - global_position)
 
     func _set_knob(point: Vector2) -> void:
         var offset := point - size * 0.5
