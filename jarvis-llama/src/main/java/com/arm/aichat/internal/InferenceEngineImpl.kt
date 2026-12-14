@@ -3,7 +3,6 @@ package com.arm.aichat.internal
 import android.content.Context
 import android.util.Log
 import com.arm.aichat.InferenceEngine
-import com.arm.aichat.UnsupportedArchitectureException
 import com.arm.aichat.internal.InferenceEngineImpl.Companion.getInstance
 import dalvik.annotation.optimization.FastNative
 import kotlinx.coroutines.CancellationException
@@ -86,6 +85,9 @@ internal class InferenceEngineImpl private constructor(
     private external fun load(modelPath: String): Int
 
     @FastNative
+    private external fun lastModelError(): String
+
+    @FastNative
     private external fun prepare(): Int
 
     @FastNative
@@ -164,12 +166,16 @@ internal class InferenceEngineImpl private constructor(
                 Log.i(TAG, "Loading model... \n$pathToModel")
                 _readyForSystemPrompt = false
                 _state.value = InferenceEngine.State.LoadingModel
-                load(pathToModel).let {
-                    // TODO-han.yin: find a better way to pass other error codes
-                    if (it != 0) throw UnsupportedArchitectureException()
+                load(pathToModel).let { result ->
+                    if (result != 0) {
+                        val details = lastModelError().trim().ifBlank { "нет подробностей от нативного движка" }
+                        throw IOException("Не удалось загрузить GGUF (код $result): $details")
+                    }
                 }
-                prepare().let {
-                    if (it != 0) throw IOException("Failed to prepare resources")
+                prepare().let { result ->
+                    if (result != 0) {
+                        throw IOException("Модель прочитана, но не удалось создать контекст llama.cpp (код $result). На телефоне может не хватить свободной оперативной памяти.")
+                    }
                 }
                 Log.i(TAG, "Model loaded!")
                 _readyForSystemPrompt = true
