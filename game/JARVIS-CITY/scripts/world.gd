@@ -189,7 +189,7 @@ func _build_roads() -> void:
         for side in [-1.0, 1.0]:
             _add_box(Vector3(CITY_LIMIT * 2.0, 0.16, 0.42), Vector3(0, 0.08, p + side * 6.25), curb, false)
             _add_box(Vector3(0.42, 0.16, CITY_LIMIT * 2.0), Vector3(p + side * 6.25, 0.08, 0), curb, false)
-        for dash in range(-9, 10):
+        for dash in range(-8, 9, 2):
             var d := float(dash) * 24.0
             _add_box(Vector3(5.0, 0.025, 0.18), Vector3(d, 0.065, p), Color(0.88, 0.82, 0.63), false)
             _add_box(Vector3(0.18, 0.025, 5.0), Vector3(p, 0.07, d), Color(0.88, 0.82, 0.63), false)
@@ -206,32 +206,18 @@ func _add_window(parent: Node3D, size: Vector3, pos: Vector3) -> void:
     parent.add_child(pane)
 
 func _add_building(center: Vector3, height: float, color: Color, style: int) -> void:
-    var body := _add_box(Vector3(BUILDING_WIDTH, height, BUILDING_WIDTH), center + Vector3(0, height * 0.5, 0), color, true, null, 0.18, 0.68)
+    # Mobile-friendly building: a few large facade panels instead of hundreds of tiny mesh nodes.
+    var body := _add_box(Vector3(BUILDING_WIDTH, height, BUILDING_WIDTH), center + Vector3(0, height * 0.5, 0), color, true, null, 0.12, 0.82)
     var half := BUILDING_WIDTH * 0.5
-    var trim := color.lightened(0.22)
-    _add_box(Vector3(BUILDING_WIDTH + 1.1, 0.65, BUILDING_WIDTH + 1.1), Vector3(0, height * 0.5 + 0.25, 0), trim, false, body, 0.35, 0.42)
-    _add_box(Vector3(BUILDING_WIDTH + 0.35, 0.35, BUILDING_WIDTH + 0.35), Vector3(0, -height * 0.5 + 0.18, 0), color.darkened(0.22), false, body, 0.25, 0.58)
-    # Continuous facade bands and window frames make the walls read as solid buildings.
-    var levels := 3
-    for floor in range(levels):
-        var y := -height * 0.5 + 3.0 + float(floor) * ((height - 5.0) / float(levels))
-        for col in range(2):
-            var x := -4.1 + float(col) * 8.2
-            _add_box(Vector3(2.75, 1.75, 0.18), Vector3(x, y, -half - 0.105), Color(0.12, 0.16, 0.2), false, body, 0.42, 0.3)
-            _add_window(body, Vector3(2.35, 1.35, 0.1), Vector3(x, y, -half - 0.21))
-            _add_box(Vector3(2.75, 1.75, 0.18), Vector3(x, y, half + 0.105), Color(0.12, 0.16, 0.2), false, body, 0.42, 0.3)
-            _add_window(body, Vector3(2.35, 1.35, 0.1), Vector3(x, y, half + 0.21))
-            _add_box(Vector3(0.18, 1.75, 2.75), Vector3(-half - 0.105, y, x), Color(0.12, 0.16, 0.2), false, body, 0.42, 0.3)
-            _add_window(body, Vector3(0.1, 1.35, 2.35), Vector3(-half - 0.21, y, x))
-            _add_box(Vector3(0.18, 1.75, 2.75), Vector3(half + 0.105, y, x), Color(0.12, 0.16, 0.2), false, body, 0.42, 0.3)
-            _add_window(body, Vector3(0.1, 1.35, 2.35), Vector3(half + 0.21, y, x))
-    # Roof machinery and vertical corner strips add a more believable skyline.
-    for corner_x in [-7.8, 7.8]:
-        for corner_z in [-7.8, 7.8]:
-            _add_box(Vector3(0.32, height, 0.32), Vector3(corner_x, 0, corner_z), trim, false, body, 0.55, 0.36)
-    _add_box(Vector3(5.0, 1.1, 4.0), Vector3(0, height * 0.5 + 1.0, 0), color.darkened(0.3), false, body, 0.48, 0.5)
-    if style % 2 == 0:
-        _add_box(Vector3(0.5, height * 0.7, 0.5), Vector3(0, 0, 0), trim, false, body, 0.5, 0.4)
+    var trim := color.lightened(0.2)
+    _add_box(Vector3(BUILDING_WIDTH + 0.7, 0.55, BUILDING_WIDTH + 0.7), Vector3(0, height * 0.5 + 0.2, 0), trim, false, body, 0.18, 0.62)
+    # One broad dark window band on each facade keeps the low-poly city readable.
+    var band_y := height * 0.48
+    _add_box(Vector3(12.0, maxf(2.0, height * 0.16), 0.12), Vector3(0, band_y, -half - 0.08), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
+    _add_box(Vector3(12.0, maxf(2.0, height * 0.16), 0.12), Vector3(0, band_y, half + 0.08), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
+    _add_box(Vector3(0.12, maxf(2.0, height * 0.16), 12.0), Vector3(-half - 0.08, band_y, 0), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
+    _add_box(Vector3(0.12, maxf(2.0, height * 0.16), 12.0), Vector3(half + 0.08, band_y, 0), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
+    _add_box(Vector3(5.0, 0.9, 4.0), Vector3(0, height * 0.5 + 0.85, 0), color.darkened(0.25), false, body, 0.22, 0.68)
 
 func _add_tree(pos: Vector3) -> void:
     var trunk := MeshInstance3D.new()
@@ -262,8 +248,8 @@ func _build_park(center: Vector3) -> void:
     _add_box(Vector3(3.4, 0.55, 2.0), center + Vector3(0, 0.55, 10.0), Color(0.4, 0.23, 0.11), false)
 
 func _build_street_lamps() -> void:
-    for x in range(-216, 217, 48):
-        for z in range(-216, 217, 48):
+    for x in range(-192, 193, 96):
+        for z in range(-192, 193, 96):
             _add_box(Vector3(0.16, 4.2, 0.16), Vector3(float(x) + 8.0, 2.1, float(z) + 8.0), Color(0.1, 0.12, 0.15), false, null, 0.7, 0.35)
             var lamp := MeshInstance3D.new()
             var sphere := SphereMesh.new()
