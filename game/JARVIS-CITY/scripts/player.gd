@@ -192,12 +192,16 @@ func _build_armor_model() -> void:
     _part(_torso, _box(Vector3(0.18, 0.62, 0.22), dark), Vector3(0.24, 1.12, -0.25), dark)
     _part(_torso, _box(Vector3(0.12, 0.58, 0.07), reactor_blue), Vector3(0, 1.15, -0.22), reactor_blue, true)
 
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
+    # Reserve the central-right area for camera dragging. Bottom-right buttons
+    # and the top-right flight toggle are deliberately excluded.
     var screen_size := get_viewport().get_visible_rect().size
     if event is InputEventScreenTouch:
-        if event.pressed and event.position.x > screen_size.x * 0.48:
-            _active_camera_touch = event.index
-        elif not event.pressed and event.index == _active_camera_touch:
+        if event.pressed:
+            var camera_zone := event.position.x > screen_size.x * 0.48 and event.position.y > screen_size.y * 0.18 and event.position.y < screen_size.y * 0.62
+            if camera_zone and _active_camera_touch == -1:
+                _active_camera_touch = event.index
+        elif event.index == _active_camera_touch:
             _active_camera_touch = -1
     elif event is InputEventScreenDrag and event.index == _active_camera_touch:
         _rotate_camera(event.relative)
