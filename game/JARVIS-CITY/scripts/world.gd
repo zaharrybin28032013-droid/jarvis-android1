@@ -1,5 +1,9 @@
 extends Node3D
 
+const BUILDING_MODEL: PackedScene = preload("res://models/building_block.tscn")
+const TREE_MODEL: PackedScene = preload("res://models/tree.tscn")
+const STREET_LAMP_MODEL: PackedScene = preload("res://models/street_lamp.tscn")
+
 var _window_material: StandardMaterial3D
 var _lamp_material: StandardMaterial3D
 var _glass_material: StandardMaterial3D
@@ -206,37 +210,16 @@ func _add_window(parent: Node3D, size: Vector3, pos: Vector3) -> void:
     parent.add_child(pane)
 
 func _add_building(center: Vector3, height: float, color: Color, style: int) -> void:
-    # Mobile-friendly building: a few large facade panels instead of hundreds of tiny mesh nodes.
-    var body := _add_box(Vector3(BUILDING_WIDTH, height, BUILDING_WIDTH), center + Vector3(0, height * 0.5, 0), color, true, null, 0.12, 0.82)
-    var half := BUILDING_WIDTH * 0.5
-    var trim := color.lightened(0.2)
-    _add_box(Vector3(BUILDING_WIDTH + 0.7, 0.55, BUILDING_WIDTH + 0.7), Vector3(0, height * 0.5 + 0.2, 0), trim, false, body, 0.18, 0.62)
-    # One broad dark window band on each facade keeps the low-poly city readable.
-    var band_y := height * 0.48
-    _add_box(Vector3(12.0, maxf(2.0, height * 0.16), 0.12), Vector3(0, band_y, -half - 0.08), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
-    _add_box(Vector3(12.0, maxf(2.0, height * 0.16), 0.12), Vector3(0, band_y, half + 0.08), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
-    _add_box(Vector3(0.12, maxf(2.0, height * 0.16), 12.0), Vector3(-half - 0.08, band_y, 0), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
-    _add_box(Vector3(0.12, maxf(2.0, height * 0.16), 12.0), Vector3(half + 0.08, band_y, 0), Color(0.055, 0.13, 0.19), false, body, 0.28, 0.42)
-    _add_box(Vector3(5.0, 0.9, 4.0), Vector3(0, height * 0.5 + 0.85, 0), color.darkened(0.25), false, body, 0.22, 0.68)
+    # Reuse a separately modeled scene; one shared mesh resource is instanced for every block.
+    var building := BUILDING_MODEL.instantiate() as Node3D
+    building.position = center + Vector3(0, height * 0.5, 0)
+    building.scale = Vector3(1.0, height, 1.0)
+    add_child(building)
 
 func _add_tree(pos: Vector3) -> void:
-    var trunk := MeshInstance3D.new()
-    var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius = 0.16
-    trunk_mesh.bottom_radius = 0.24
-    trunk_mesh.height = 2.1
-    trunk.mesh = trunk_mesh
-    trunk.position = pos + Vector3(0, 1.05, 0)
-    trunk.material_override = _material(Color(0.25, 0.13, 0.07))
-    add_child(trunk)
-    var crown := MeshInstance3D.new()
-    var crown_mesh := SphereMesh.new()
-    crown_mesh.radius = 1.35
-    crown_mesh.height = 2.5
-    crown.mesh = crown_mesh
-    crown.position = pos + Vector3(0, 2.55, 0)
-    crown.material_override = _material(Color(0.075, 0.28, 0.13), 0.0, 0.9)
-    add_child(crown)
+    var tree := TREE_MODEL.instantiate() as Node3D
+    tree.position = pos
+    add_child(tree)
 
 func _build_park(center: Vector3) -> void:
     _add_box(Vector3(31, 0.18, 31), center + Vector3(0, 0.12, 0), Color(0.09, 0.26, 0.13), false)
@@ -250,14 +233,8 @@ func _build_park(center: Vector3) -> void:
 func _build_street_lamps() -> void:
     for x in range(-192, 193, 96):
         for z in range(-192, 193, 96):
-            _add_box(Vector3(0.16, 4.2, 0.16), Vector3(float(x) + 8.0, 2.1, float(z) + 8.0), Color(0.1, 0.12, 0.15), false, null, 0.7, 0.35)
-            var lamp := MeshInstance3D.new()
-            var sphere := SphereMesh.new()
-            sphere.radius = 0.2
-            sphere.height = 0.4
-            lamp.mesh = sphere
-            lamp.position = Vector3(float(x) + 8.0, 4.25, float(z) + 8.0)
-            lamp.material_override = _lamp_material
+            var lamp := STREET_LAMP_MODEL.instantiate() as Node3D
+            lamp.position = Vector3(float(x) + 8.0, 0.0, float(z) + 8.0)
             add_child(lamp)
 
 func _car_box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, metallic: float = 0.25) -> void:
