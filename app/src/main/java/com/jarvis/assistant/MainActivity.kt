@@ -56,7 +56,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun startWakeService() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        val intent = Intent(this, JarvisWakeService::class.java)
+        val intent = Intent(this, JarvisWakeService::class.java).setAction(JarvisWakeService.ACTION_START_WITH_GREETING)
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(intent)
             else startService(intent)
