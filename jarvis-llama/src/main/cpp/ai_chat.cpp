@@ -447,8 +447,12 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
         jstring juser_prompt,
         jint n_predict
 ) {
-    // Reset short-term states
+    // Reset per-turn sampler history as well as output buffers. Without this,
+    // tokens from the previous assistant answer leak into the next generation.
     reset_short_term_states();
+    if (g_sampler != nullptr) {
+        common_sampler_reset(g_sampler);
+    }
 
     // Obtain and tokenize user prompt
     const auto *const user_prompt = env->GetStringUTFChars(juser_prompt, nullptr);
