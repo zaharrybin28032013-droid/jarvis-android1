@@ -4,6 +4,7 @@
 #include <cmath>
 #include <string>
 #include <unistd.h>
+#include <dirent.h>
 #include <sampling.h>
 
 #include "logging.h"
@@ -56,15 +57,58 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_init(JNIEnv *env, jobject /*unu
     // Set llama log handler to Android
     llama_log_set(aichat_log_callback, nullptr);
 
-    // Loading all CPU backend variants
-    const auto *path_to_backend = env->GetStringUTFChars(nativeLibDir, 0);
-    LOGi("Loading backends from %s", path_to_backend);
-    ggml_backend_load_all_from_path(path_to_backend);
+    // Load backend plugins from Android's extracted native library directory.
+    const auto *path_to_backend = env->GetStringUTFChars(nativeLibDir, nullptr);
+    const std::string backend_dir(path_to_backend);
+    LOGi("Loading backends from %s", backend_dir.c_str());
+    ggml_backend_load_all_from_path(backend_dir.c_str());
+
+    // Some Android linker configurations do not discover CPU plugin variants
+    // through directory scanning. If CPU is still absent, load each packaged
+    // CPU backend explicitly by its absolute path.
+    bool cpu_loaded = false;
+    for (size_t i = 0; i < ggml_backend_reg_count(); ++i) {
+        auto *reg = ggml_backend_reg_get(i);
+        if (reg && std::string(ggml_backend_reg_name(reg)) == "CPU") {
+            cpu_loaded = true;
+            break;
+        }
+    }
+
+    if (!cpu_loaded) {
+        DIR *dir = opendir(backend_dir.c_str());
+        if (dir) {
+            struct dirent *entry;
+            while ((entry = readdir(dir)) != nullptr) {
+                const std::string name(entry->d_name);
+                if (name.rfind("libggml-cpu-", 0) == 0 &&
+                    name.size() > 3 && name.compare(name.size() - 3, 3, ".so") == 0) {
+                    const std::string full_path = backend_dir + "/" + name;
+                    LOGi("Trying CPU backend: %s", full_path.c_str());
+                    ggml_backend_load(full_path.c_str());
+                }
+            }
+            closedir(dir);
+        } else {
+            LOGe("Cannot open native backend directory: %s", backend_dir.c_str());
+        }
+    }
+
     env->ReleaseStringUTFChars(nativeLibDir, path_to_backend);
 
-    // Initialize backends
+    // Initialize backends after plugin registration.
     llama_backend_init();
-    LOGi("Backend initiated; Log handler set.");
+
+    cpu_loaded = false;
+    for (size_t i = 0; i < ggml_backend_reg_count(); ++i) {
+        auto *reg = ggml_backend_reg_get(i);
+        if (reg && std::string(ggml_backend_reg_name(reg)) == "CPU") {
+            cpu_loaded = true;
+            break;
+        }
+    }
+    LOGi("Backend initialization complete. CPU backend registered: %s; registrations: %zu",
+         cpu_loaded ? "yes" : "no", ggml_backend_reg_count());
 }
 
 extern "C"
