@@ -20,7 +20,7 @@ class JarvisQuickTileService : TileService() {
             getSharedPreferences("jarvis_v2", MODE_PRIVATE).edit()
                 .putBoolean("wake_service_enabled", false).apply()
         } else {
-            val start = Intent(this, JarvisWakeService::class.java).setAction(JarvisWakeService.ACTION_START_WITH_GREETING)
+            val start = Intent(this, JarvisWakeService::class.java)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(start)
                 else startService(start)
