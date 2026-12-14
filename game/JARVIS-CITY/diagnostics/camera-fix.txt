@@ -1,0 +1,1 @@
+Camera startup diagnostic: player.gd now explicitly activates Camera3D, aims it toward the city, and sets a longer far clipping distance. This file records the diagnostic change for the Android build.
