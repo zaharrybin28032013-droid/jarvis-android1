@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3]
+
+[sub_resource type="StandardMaterial3D" id="TrunkMat"]
+albedo_color = Color(0.42, 0.25, 0.12, 1)
+roughness = 1.0
+[sub_resource type="StandardMaterial3D" id="LeafMat"]
+albedo_color = Color(0.12, 0.34, 0.16, 1)
+roughness = 0.95
+[sub_resource type="CylinderMesh" id="Trunk"]
+top_radius = 0.16
+bottom_radius = 0.32
+height = 6.5
+radial_segments = 7
+[sub_resource type="PrismMesh" id="Leaf"]
+size = Vector3(0.55, 0.18, 3.6)
+[sub_resource type="SphereMesh" id="Crown"]
+radius = 0.5
+height = 0.8
+radial_segments = 7
+rings = 3
+
+[node name="PalmTree" type="Node3D"]
+[node name="Trunk" type="MeshInstance3D" parent="."]
+position = Vector3(0, 3.25, 0)
+mesh = SubResource("Trunk")
+material_override = SubResource("TrunkMat")
+[node name="Crown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 6.4, 0)
+mesh = SubResource("Crown")
+material_override = SubResource("LeafMat")
+[node name="LeafNorth" type="MeshInstance3D" parent="."]
+position = Vector3(0, 6.35, -1.65)
+mesh = SubResource("Leaf")
+material_override = SubResource("LeafMat")
+[node name="LeafSouth" type="MeshInstance3D" parent="."]
+position = Vector3(0, 6.35, 1.65)
+rotation_degrees = Vector3(0, 180, 0)
+mesh = SubResource("Leaf")
+material_override = SubResource("LeafMat")
