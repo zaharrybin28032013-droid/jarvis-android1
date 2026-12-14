@@ -1,0 +1,42 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="PoleMat"]
+albedo_color = Color(0.08, 0.09, 0.1, 1)
+metallic = 0.65
+[sub_resource type="StandardMaterial3D" id="Red"]
+albedo_color = Color(0.9, 0.025, 0.015, 1)
+emission_enabled = true
+emission = Color(0.6, 0.01, 0.005, 1)
+[sub_resource type="StandardMaterial3D" id="Yellow"]
+albedo_color = Color(1, 0.62, 0.02, 1)
+[sub_resource type="StandardMaterial3D" id="Green"]
+albedo_color = Color(0.02, 0.8, 0.18, 1)
+[sub_resource type="BoxMesh" id="Pole"]
+size = Vector3(0.18, 5.2, 0.18)
+[sub_resource type="BoxMesh" id="Housing"]
+size = Vector3(0.62, 1.8, 0.48)
+
+[node name="TrafficLight" type="Node3D"]
+[node name="Pole" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2.6, 0)
+mesh = SubResource("Pole")
+material_override = SubResource("PoleMat")
+[node name="Housing" type="MeshInstance3D" parent="."]
+position = Vector3(0, 5.25, -0.22)
+mesh = SubResource("Housing")
+material_override = SubResource("PoleMat")
+[node name="RedLamp" type="MeshInstance3D" parent="."]
+position = Vector3(0, 5.8, -0.49)
+mesh = SubResource("Housing")
+scale = Vector3(0.42, 0.22, 0.12)
+material_override = SubResource("Red")
+[node name="YellowLamp" type="MeshInstance3D" parent="."]
+position = Vector3(0, 5.25, -0.49)
+mesh = SubResource("Housing")
+scale = Vector3(0.42, 0.22, 0.12)
+material_override = SubResource("Yellow")
+[node name="GreenLamp" type="MeshInstance3D" parent="."]
+position = Vector3(0, 4.7, -0.49)
+mesh = SubResource("Housing")
+scale = Vector3(0.42, 0.22, 0.12)
+material_override = SubResource("Green")
