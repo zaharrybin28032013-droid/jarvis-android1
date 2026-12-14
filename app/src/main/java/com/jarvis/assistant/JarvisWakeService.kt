@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.pm.PackageManager
 import android.app.Service
-import android.media.MediaPlayer
 import android.content.Intent
 import android.os.Build
 import android.os.Handler
@@ -31,7 +30,7 @@ class JarvisWakeService : Service() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingCommandListening = false
-    private var greetingPlayer: MediaPlayer? = null
+    private var pendingGreeting = false
 
     override fun onCreate() {
         super.onCreate()
@@ -54,6 +53,7 @@ class JarvisWakeService : Service() {
                     engine.setSpeechRate(0.92f)
                     engine.setPitch(0.92f)
                 }
+                speakPendingGreeting()
                 engine?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
                     override fun onDone(id: String?) {
@@ -81,7 +81,10 @@ class JarvisWakeService : Service() {
             return START_NOT_STICKY
         }
         stopping = false
-        if (intent?.action == ACTION_GREETING) playGreeting()
+        if (intent?.action == ACTION_GREETING) {
+            pendingGreeting = true
+            speakPendingGreeting()
+        }
         return START_STICKY
     }
 
@@ -276,18 +279,10 @@ class JarvisWakeService : Service() {
         }
     }
 
-    private fun playGreeting() {
-        try {
-            greetingPlayer?.release()
-            greetingPlayer = MediaPlayer.create(applicationContext, R.raw.jarvis_greeting)?.apply {
-                setOnCompletionListener { player -> player.release(); if (greetingPlayer === player) greetingPlayer = null }
-                setOnErrorListener { player, _, _ -> player.release(); if (greetingPlayer === player) greetingPlayer = null; true }
-                start()
-            }
-        } catch (_: Exception) {
-            greetingPlayer?.release()
-            greetingPlayer = null
-        }
+    private fun speakPendingGreeting() {
+        if (!pendingGreeting || !ttsReady) return
+        pendingGreeting = false
+        tts?.speak("С возвращением, сэр.", TextToSpeech.QUEUE_FLUSH, null, "jarvis_greeting")
     }
 
     private fun speakReply(reply: String, utteranceId: String = "jarvis_background_reply") {
@@ -337,8 +332,6 @@ class JarvisWakeService : Service() {
         getSharedPreferences("jarvis_v2", MODE_PRIVATE).edit().putBoolean("wake_service_enabled", false).apply()
         handler.removeCallbacksAndMessages(null)
         releaseRecognizer()
-        try { greetingPlayer?.stop(); greetingPlayer?.release() } catch (_: Exception) {}
-        greetingPlayer = null
         try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
         tts = null
         super.onDestroy()
