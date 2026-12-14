@@ -337,11 +337,20 @@ static std::string chat_add_and_format(const std::string &role, const std::strin
 static llama_pos stop_generation_position;
 static std::string cached_token_chars;
 static std::ostringstream assistant_ss;
+static bool assistant_message_finalized = false;
+
+static void finalize_assistant_message() {
+    if (!assistant_message_finalized) {
+        chat_add_and_format(ROLE_ASSISTANT, assistant_ss.str());
+        assistant_message_finalized = true;
+    }
+}
 
 static void reset_short_term_states() {
     stop_generation_position = 0;
     cached_token_chars.clear();
     assistant_ss.str("");
+    assistant_message_finalized = false;
 }
 
 static int decode_tokens_in_batches(
@@ -476,7 +485,8 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_processUserPrompt(
 
     // Update position
     current_position += user_prompt_size;
-    stop_generation_position = current_position + user_prompt_size + n_predict;
+    // current_position already includes the user prompt. Do not count it twice.
+    stop_generation_position = current_position + n_predict;
     return 0;
 }
 
@@ -529,6 +539,9 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_generateNextToken(
     // Stop if reaching the marked position
     if (current_position >= stop_generation_position) {
         LOGw("%s: STOP: hitting stop position: %d", __func__, stop_generation_position);
+        // Keep the conversation template valid even when generation reaches
+        // the token limit instead of ending with an EOG token.
+        finalize_assistant_message();
         return nullptr;
     }
 
@@ -550,7 +563,7 @@ Java_com_arm_aichat_internal_InferenceEngineImpl_generateNextToken(
     // Stop if next token is EOG
     if (llama_vocab_is_eog(llama_model_get_vocab(g_model), new_token_id)) {
         LOGd("id: %d,\tIS EOG!\nSTOP.", new_token_id);
-        chat_add_and_format(ROLE_ASSISTANT, assistant_ss.str());
+        finalize_assistant_message();
         return nullptr;
     }
 
