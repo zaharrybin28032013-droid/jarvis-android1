@@ -96,12 +96,9 @@ class JarvisWakeService : Service() {
             }
             try {
                 if (recognizer == null) {
-                    recognizer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-                        SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-                    } else {
-                        SpeechRecognizer.createSpeechRecognizer(this)
-                    }
+                    // Use the phone's configured speech provider for better Russian recognition.
+                // Forced on-device mode can fall back to weak or missing language packs.
+                recognizer = SpeechRecognizer.createSpeechRecognizer(this)
                 }
                 recognizer?.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: android.os.Bundle?) {
@@ -150,11 +147,11 @@ class JarvisWakeService : Service() {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
                     // Завершать фразу команды только после двух секунд тишины.
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 500L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 650L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 350L)
                 }
                 recognizer?.startListening(request)
             } catch (_: Exception) {

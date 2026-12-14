@@ -29,10 +29,11 @@ object LocalAiManager {
         return if (info.totalMem >= 6L * 1024L * 1024L * 1024L && info.availMem >= 1800L * 1024L * 1024L) LARGE_MODEL else SMALL_MODEL
     }
     private const val SYSTEM_PROMPT =
-        "/no_think\nТы JARVIS — персональный голосовой ИИ-помощник. Отвечай на русском языке, естественно, " +
-        "доброжелательно и сразу переходи к ответу, без длинных рассуждений. Для голосовых ответов " +
-        "обычно используй 1–3 коротких предложения. Учитывай контекст беседы. Не выдумывай факты и прямо говори, " +
-        "если чего-то не знаешь. Не утверждай, что выполнил действие на телефоне, если оно не было выполнено."
+        "/no_think\nТы JARVIS — русскоязычный персональный голосовой ИИ-помощник. Всегда отвечай ТОЛЬКО на русском языке. " +
+        "Не переключайся на английский из-за английских названий, терминов, игр или модов. Сначала отвечай на последний вопрос. " +
+        "Не переноси тему предыдущего запроса на новый самостоятельный вопрос; учитывай прошлый контекст только при явном продолжении темы. " +
+        "Не выводи ход рассуждений, скрытые заметки, английские служебные фразы или черновики. Отвечай естественно и кратко, " +
+        "обычно 1–3 предложениями. Если запрос неясен, попроси повторить. Не выдумывай факты и не утверждай, что выполнил действие на телефоне, если оно не было выполнено."
 
     @Volatile private var engine: InferenceEngine? = null
     @Volatile private var loadedPath: String? = null
@@ -98,7 +99,7 @@ object LocalAiManager {
         val activeEngine = engine ?: throw IllegalStateException("Локальный движок не запущен.")
         return runBlocking {
             val answer = StringBuilder()
-            activeEngine.sendUserPrompt(prompt, 160).collect { token -> answer.append(token) }
+            activeEngine.sendUserPrompt(prompt, 96).collect { token -> answer.append(token) }
             answer.toString().trim().ifBlank {
                 throw IllegalStateException("Локальная модель не вернула ответ.")
             }

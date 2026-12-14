@@ -370,7 +370,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     if (token.isNotBlank()) setRequestProperty("X-Jarvis-Token", token)
                 }
                 val msgs = JSONArray()
-                history.takeLast(16).forEach { pair ->
+                msgs.put(JSONObject().put("role", "system").put(
+                    "content",
+                    "Ты JARVIS, русскоязычный голосовой помощник. Всегда отвечай ТОЛЬКО на русском языке. " +
+                    "Не переключайся на английский, даже если встречаются английские названия, игры или моды. " +
+                    "Сначала отвечай именно на последний вопрос пользователя. Не переноси тему старых сообщений " +
+                    "на новый самостоятельный вопрос; используй историю только если пользователь явно продолжает " +
+                    "предыдущую тему (например, говорит «это», «там», «а дальше»). Не показывай ход рассуждений, " +
+                    "не произноси служебные фразы и не повторяй вопрос. Отвечай кратко и по существу, обычно 1–3 предложения. " +
+                    "Если речь распознана неясно, попроси повторить, не угадывай."
+                ))
+                history.takeLast(6).forEach { pair ->
                     msgs.put(JSONObject().put("role", pair.first).put("content", pair.second))
                 }
                 conn.outputStream.use { it.write(JSONObject().put("messages", msgs).toString().toByteArray(Charsets.UTF_8)) }
