@@ -268,7 +268,7 @@ class JarvisWakeService : Service() {
             }
             if (connection.responseCode !in 200..299) return null
             val body = connection.inputStream.bufferedReader().use { it.readText() }
-            JSONObject(body).optString("reply").trim().takeIf { it.isNotBlank() }
+            SpeechText.clean(JSONObject(body).optString("reply")).takeIf { it.isNotBlank() }
         } catch (_: Exception) {
             null
         } finally {
@@ -292,7 +292,7 @@ class JarvisWakeService : Service() {
 
     private fun speakReply(reply: String, utteranceId: String = "jarvis_background_reply") {
         if (ttsReady) {
-            tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            tts?.speak(SpeechText.clean(reply), TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         } else if (utteranceId == "jarvis_yes_sir") {
             pendingCommandListening = false
             commandStage = true

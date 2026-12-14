@@ -100,7 +100,7 @@ object LocalAiManager {
         return runBlocking {
             val answer = StringBuilder()
             activeEngine.sendUserPrompt(prompt, 96).collect { token -> answer.append(token) }
-            answer.toString().trim().ifBlank {
+            SpeechText.clean(answer.toString()).ifBlank {
                 throw IllegalStateException("Локальная модель не вернула ответ.")
             }
         }

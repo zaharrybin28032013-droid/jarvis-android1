@@ -327,7 +327,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                             persistHistory()
                             addBubble("assistant", reply)
                             status.text = "SYSTEM ONLINE  •  LOCAL QWEN3"
-                            try { tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_local_reply") } catch (_: Exception) {}
+                            try { tts.speak(SpeechText.clean(reply), TextToSpeech.QUEUE_FLUSH, null, "jarvis_local_reply") } catch (_: Exception) {}
                         }
                     }
                 } catch (e: Exception) {
@@ -388,7 +388,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code !in 200..299) throw Exception("HTTP " + code + ": " + raw)
-                val reply = JSONObject(raw).optString("reply").trim()
+                val reply = SpeechText.clean(JSONObject(raw).optString("reply"))
                 if (reply.isBlank()) throw Exception("Сервер вернул пустой ответ")
                 runOnUiThread {
                     if (!activityDestroyed) {
@@ -397,7 +397,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         persistHistory()
                         addBubble("assistant", reply)
                         status.text = "SYSTEM ONLINE  •  GROQ CONNECTED"
-                        tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+                        tts.speak(SpeechText.clean(reply), TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
                     }
                 }
             } catch (e: Exception) {
@@ -625,7 +625,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         history.add("assistant" to text)
         trimHistory()
         persistHistory()
-        try { if (::tts.isInitialized) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis") } catch (_: Exception) {}
+        try { if (::tts.isInitialized) tts.speak(SpeechText.clean(text), TextToSpeech.QUEUE_FLUSH, null, "jarvis") } catch (_: Exception) {}
     }
 
     // История хранится локально на телефоне.
