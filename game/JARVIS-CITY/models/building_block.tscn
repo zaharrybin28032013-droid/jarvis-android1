@@ -1,0 +1,44 @@
+[gd_scene load_steps=7 format=3]
+
+[sub_resource type="StandardMaterial3D" id="MatWall"]
+albedo_color = Color(0.42, 0.46, 0.5, 1)
+roughness = 0.9
+[sub_resource type="StandardMaterial3D" id="MatGlass"]
+albedo_color = Color(0.025, 0.11, 0.17, 1)
+metallic = 0.35
+roughness = 0.25
+[sub_resource type="StandardMaterial3D" id="MatRoof"]
+albedo_color = Color(0.2, 0.23, 0.26, 1)
+[sub_resource type="BoxMesh" id="Body"]
+size = Vector3(18, 1, 18)
+[sub_resource type="BoxMesh" id="WindowBand"]
+size = Vector3(12, 0.16, 0.12)
+[sub_resource type="BoxMesh" id="Roof"]
+size = Vector3(18.7, 0.06, 18.7)
+
+[node name="BuildingBlock" type="Node3D"]
+[node name="Body" type="MeshInstance3D" parent="."]
+mesh = SubResource("Body")
+material_override = SubResource("MatWall")
+[node name="FrontWindows" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.08, -9.08)
+mesh = SubResource("WindowBand")
+material_override = SubResource("MatGlass")
+[node name="BackWindows" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.08, 9.08)
+mesh = SubResource("WindowBand")
+material_override = SubResource("MatGlass")
+[node name="LeftWindows" type="MeshInstance3D" parent="."]
+position = Vector3(-9.08, 0.08, 0)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("WindowBand")
+material_override = SubResource("MatGlass")
+[node name="RightWindows" type="MeshInstance3D" parent="."]
+position = Vector3(9.08, 0.08, 0)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("WindowBand")
+material_override = SubResource("MatGlass")
+[node name="Roof" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.54, 0)
+mesh = SubResource("Roof")
+material_override = SubResource("MatRoof")
