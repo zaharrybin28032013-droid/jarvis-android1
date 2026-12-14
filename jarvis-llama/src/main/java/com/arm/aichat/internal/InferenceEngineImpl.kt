@@ -236,8 +236,9 @@ internal class InferenceEngineImpl private constructor(
 
             processUserPrompt(message, predictLength).let { result ->
                 if (result != 0) {
-                    Log.e(TAG, "Failed to process user prompt: $result")
-                    return@flow
+                    val error = IllegalStateException("Не удалось обработать вопрос в локальной модели (код $result).")
+                    _state.value = InferenceEngine.State.Error(error)
+                    throw error
                 }
             }
 
