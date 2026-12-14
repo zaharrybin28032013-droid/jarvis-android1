@@ -94,6 +94,7 @@ func _ready() -> void:
     joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
     joystick.position = Vector2(24, -190)
     joystick.size = Vector2(160, 160)
+    joystick.focus_mode = Control.FOCUS_NONE
     joystick.changed.connect(_apply_joystick)
     root.add_child(joystick)
     _make_hold_button(root, "БЕГ", Vector2(-126, -94), "sprint", Control.PRESET_BOTTOM_RIGHT)
@@ -105,8 +106,10 @@ func _ready() -> void:
     flight.text = "ПОЛЁТ: ВЫКЛ"
     flight.toggle_mode = true
     flight.custom_minimum_size = Vector2(142, 54)
-    flight.position = Vector2(-166, 18)
     flight.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    flight.position = Vector2(-166, 18)
+    flight.size = Vector2(142, 54)
+    flight.focus_mode = Control.FOCUS_NONE
     flight.add_theme_font_size_override("font_size", 15)
     flight.modulate = Color(1.0, 0.72, 0.3, 0.95)
     var player: CharacterBody3D = get_parent().get_node("Player")
@@ -120,8 +123,10 @@ func _make_hold_button(parent: Control, caption: String, offset: Vector2, action
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(62, 58)
-    button.position = offset
     button.set_anchors_preset(preset)
+    button.position = offset
+    button.size = Vector2(62, 58)
+    button.focus_mode = Control.FOCUS_NONE
     button.modulate = Color(0.82, 0.9, 1.0, 0.88)
     button.button_down.connect(func(): Input.action_press(action))
     button.button_up.connect(func(): Input.action_release(action))
