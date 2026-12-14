@@ -8,6 +8,16 @@
 radius = 0.34
 height = 1.8
 
+[sub_resource type="BoxMesh" id="DiagnosticCubeMesh"]
+size = Vector3(3, 3, 3)
+
+[sub_resource type="StandardMaterial3D" id="DiagnosticCubeMaterial"]
+shading_mode = 0
+albedo_color = Color(0.0, 0.8, 1.0, 1)
+emission_enabled = true
+emission = Color(0.0, 0.8, 1.0, 1)
+emission_energy_multiplier = 2.0
+
 [node name="Main" type="Node3D"]
 script = ExtResource("1_world")
 
@@ -31,3 +41,8 @@ fov = 72.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud")
+
+[node name="DiagnosticCube" type="MeshInstance3D" parent="."]
+position = Vector3(0, 2, -8)
+mesh = SubResource("DiagnosticCubeMesh")
+material_override = SubResource("DiagnosticCubeMaterial")
