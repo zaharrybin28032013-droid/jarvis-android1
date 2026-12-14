@@ -112,7 +112,7 @@ object LocalAiManager {
         val activeEngine = engine ?: throw IllegalStateException("Локальный движок не запущен.")
         return runBlocking {
             val answer = StringBuilder()
-            activeEngine.sendUserPrompt(prompt, 256).collect { token -> answer.append(token) }
+            activeEngine.sendUserPrompt(prompt, 768).collect { token -> answer.append(token) }
             SpeechText.clean(answer.toString()).ifBlank {
                 throw IllegalStateException("Локальная модель не вернула ответ.")
             }
