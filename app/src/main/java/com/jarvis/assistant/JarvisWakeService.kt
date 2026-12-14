@@ -43,7 +43,6 @@ class JarvisWakeService : Service() {
                 val languageResult = engine?.setLanguage(Locale("ru", "RU"))
                 if (engine != null && languageResult != TextToSpeech.LANG_MISSING_DATA &&
                     languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
-                    // Prefer the best installed Russian voice that works offline.
                     val russianVoices = engine.voices?.filter {
                         it.locale.language == "ru" &&
                             (it.locale.country.isEmpty() || it.locale.country == "RU")
@@ -96,9 +95,7 @@ class JarvisWakeService : Service() {
             }
             try {
                 if (recognizer == null) {
-                    // Use the phone's configured speech provider for better Russian recognition.
-                // Forced on-device mode can fall back to weak or missing language packs.
-                recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                    recognizer = SpeechRecognizer.createSpeechRecognizer(this)
                 }
                 recognizer?.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: android.os.Bundle?) {
@@ -109,7 +106,6 @@ class JarvisWakeService : Service() {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {}
                     override fun onError(error: Int) {
-                        // Ошибки тишины/короткой паузы не должны сбрасывать ожидание команды.
                         listenAgain(if (commandStage) 500 else 900)
                     }
                     override fun onResults(results: android.os.Bundle?) {
@@ -128,7 +124,6 @@ class JarvisWakeService : Service() {
                                 val command = normalized.substring(match.range.last + 1).trim()
                                 if (command.isNotBlank()) deliverCommand(command)
                                 else {
-                                    // Не открываем Activity: JARVIS остаётся в фоне и отвечает голосом.
                                     updateNotification("Да, сэр. Слушаю команду.")
                                     pendingCommandListening = true
                                     speakReply("Да, сэр.", "jarvis_yes_sir")
@@ -136,10 +131,7 @@ class JarvisWakeService : Service() {
                             } else listenAgain(450)
                         }
                     }
-                    override fun onPartialResults(partialResults: android.os.Bundle?) {
-                        // Частичные результаты намеренно не выполняем: ждём финальную фразу
-                        // после установленной паузы тишины, чтобы не обрезать команду.
-                    }
+                    override fun onPartialResults(partialResults: android.os.Bundle?) {}
                     override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
                 })
                 val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -148,7 +140,6 @@ class JarvisWakeService : Service() {
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
-                    // Завершать фразу команды только после двух секунд тишины.
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 650L)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 350L)
@@ -179,7 +170,6 @@ class JarvisWakeService : Service() {
             val reply = getLocalReply(command) ?: run {
                 if (prefs.getBoolean("local_ai_enabled", false)) {
                     try {
-                        // Голосовой режим использует тот же локальный Qwen3, что и чат.
                         LocalAiManager.answer(applicationContext, command)
                     } catch (e: Exception) {
                         getServerReply(command)
@@ -237,7 +227,6 @@ class JarvisWakeService : Service() {
             startActivity(intent)
             true
         } catch (_: Exception) {
-            // Android 10+ may block launching an Activity from a background service.
             false
         }
     }
@@ -328,7 +317,7 @@ class JarvisWakeService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
-        return builder.setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        return builder.setSmallIcon(R.drawable.ic_jarvis_status)
             .setContentTitle("JARVIS активен").setContentText(message)
             .setContentIntent(openIntent).setOngoing(true)
             .addAction(android.R.drawable.ic_media_pause, "Выключить", stopIntent).build()

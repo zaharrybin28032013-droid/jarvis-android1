@@ -9,8 +9,8 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 33
         targetSdk = 28
-        versionCode = 6
-        versionName = "4.1"
+        versionCode = 7
+        versionName = "4.2"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

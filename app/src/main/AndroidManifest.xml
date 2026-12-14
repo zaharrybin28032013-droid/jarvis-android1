@@ -13,7 +13,7 @@
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
         <service android:name=".JarvisWakeService" android:exported="false" android:foregroundServiceType="microphone"/>
-        <service android:name=".JarvisQuickTileService" android:label="JARVIS" android:icon="@mipmap/ic_launcher" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+        <service android:name=".JarvisQuickTileService" android:label="JARVIS" android:icon="@drawable/ic_jarvis_status" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
         </service>
         <service android:name=".JarvisAccessibilityService" android:label="JARVIS: запуск приложений"
