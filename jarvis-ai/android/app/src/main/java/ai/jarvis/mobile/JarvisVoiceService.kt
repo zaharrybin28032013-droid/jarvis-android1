@@ -4,6 +4,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.TextView
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -33,6 +40,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     private var restartRunnable: Runnable? = null
     private var commandTimeout: Runnable? = null
     private var speechPauseUntil = 0L
+    private var overlayView: TextView? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -47,13 +55,63 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
             .build()
         startForeground(NOTIFICATION_ID, notification)
         tts = TextToSpeech(this, this)
+        showBubbleIfAllowed()
         startRecognition()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) stopSelf()
+        when (intent?.action) {
+            ACTION_STOP -> stopSelf()
+            ACTION_SHOW_OVERLAY -> showBubbleIfAllowed()
+            ACTION_HIDE_OVERLAY -> hideBubble()
+        }
         return START_STICKY
     }
+
+    private fun showBubbleIfAllowed() {
+        if (!Settings.canDrawOverlays(this) || overlayView != null) return
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val bubble = TextView(this).apply {
+            text = "J"
+            textSize = 21f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            elevation = dp(10).toFloat()
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(5, 37, 58))
+                setStroke(dp(2), Color.rgb(53, 217, 255))
+            }
+            contentDescription = "Открыть JARVIS"
+            setOnClickListener {
+                val launch = Intent(this@JarvisVoiceService, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                }
+                try { startActivity(launch) } catch (_: Exception) { }
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            dp(56), dp(56),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            x = dp(10)
+        }
+        try {
+            windowManager.addView(bubble, params)
+            overlayView = bubble
+        } catch (_: Exception) { overlayView = null }
+    }
+
+    private fun hideBubble() {
+        val bubble = overlayView ?: return
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(bubble) } catch (_: Exception) { }
+        overlayView = null
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -263,6 +321,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         running = false
+        hideBubble()
         handler.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         recognizer?.destroy()
@@ -278,6 +337,8 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
         @Volatile var running: Boolean = false
             private set
         const val ACTION_STOP = "ai.jarvis.mobile.STOP_VOICE"
+        const val ACTION_SHOW_OVERLAY = "ai.jarvis.mobile.SHOW_OVERLAY"
+        const val ACTION_HIDE_OVERLAY = "ai.jarvis.mobile.HIDE_OVERLAY"
         private const val CHANNEL = "jarvis_voice"
         private const val NOTIFICATION_ID = 4201
     }
