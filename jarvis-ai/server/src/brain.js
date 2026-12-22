@@ -22,13 +22,13 @@ export function resolveSearchQuery(question, history = []) {
   return previous || question;
 }
 
-function rememberTurn(sessionId, question, reply) {
+function rememberTurn(sessionId, question, reply, results = []) {
   if (!sessionId) return;
   if (!sessions.has(sessionId) && sessions.size >= MAX_SESSIONS) {
     sessions.delete(sessions.keys().next().value);
   }
   const history = sessions.get(sessionId) ?? [];
-  history.push({ question, reply });
+  history.push({ question, reply, results });
   sessions.set(sessionId, history.slice(-MAX_HISTORY));
 }
 
@@ -47,8 +47,14 @@ export async function answerMessage(message, options = {}) {
     return { reply, sources: [], engine: ENGINE, sessionId: sessionId || undefined };
   }
 
+  const previousTurn = history[history.length - 1];
+  const isFollowUp = FOLLOW_UP.test(question) && Boolean(previousTurn);
   const searchQuery = resolveSearchQuery(question, history);
-  const results = await searchKnowledge(searchQuery, 3);
+  // Reuse verified excerpts from the previous turn for short follow-ups.
+  // This avoids losing context when the encyclopedia API briefly returns no hits.
+  const results = isFollowUp && previousTurn.results?.length
+    ? previousTurn.results
+    : await searchKnowledge(searchQuery, 3);
   if (results.length === 0) {
     const reply = "Сэр, я пока не нашёл материалов по этому запросу. Попробуйте уточнить формулировку. Сейчас я использую собственную логику диалога и поиск по энциклопедическим материалам, а не обученную большую языковую нейросеть.";
     rememberTurn(sessionId, question, reply);
@@ -56,8 +62,8 @@ export async function answerMessage(message, options = {}) {
   }
 
   const excerpts = results.map((item, index) => `${index + 1}. ${item.title}: ${item.snippet}`);
-  const reply = `Сэр, вот что удалось найти:\n\n${excerpts.join("\n\n")}\n\nЭто выдержки из найденных материалов, а не независимая проверка фактов. Источники приложены ниже.`;
-  rememberTurn(sessionId, question, reply);
+  const reply = `${isFollowUp ? "Сэр, продолжим тему предыдущего вопроса. Вот найденные материалы подробнее:" : "Сэр, вот что удалось найти:"}\n\n${excerpts.join("\n\n")}\n\nЭто выдержки из найденных материалов, а не независимая проверка фактов. Источники приложены ниже.`;
+  rememberTurn(sessionId, question, reply, results);
   return {
     reply,
     sources: results.map(({ title, url }) => ({ title, url })),
