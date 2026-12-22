@@ -106,22 +106,30 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
             return
         }
         waitingForCommand = false
-        val packageName = when {
-            normalized.contains("камер") -> "com.sec.android.app.camera"
-            normalized.contains("карт") || normalized.contains("маршрут") -> "ru.yandex.yandexmaps"
-            normalized.contains("музык") || normalized.contains("вк") -> "com.vkontakte.android"
-            normalized.contains("ютуб") -> "com.google.android.youtube"
-            normalized.contains("телеграм") -> "org.telegram.messenger"
-            else -> null
+
+        val commandMatch = Regex("^(?:джарвис[, ]*)?(?:пожалуйста\\s+)?(?:открой|открыть|запусти|запустить|включи|открывай)\\s+(.+)$")
+            .find(phrase)
+        val appName = commandMatch?.groupValues?.get(1)?.trim()?.trimEnd('.', '!', '?')
+        val launchIntent = when {
+            normalized.contains("настройки") || normalized.contains("settings") ->
+                Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appName != null -> AppLauncher.findLaunchIntent(this, appName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            else -> AppLauncher.findLaunchIntent(this, phrase)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        if (packageName != null) {
-            val launch = packageManager.getLaunchIntentForPackage(packageName)
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                try { startActivity(launch); say("Выполняю, сэр.") }
-                catch (_: Exception) { say("Сэр, Android не разрешил открыть приложение из фона. Повторите команду при открытом JARVIS.") }
-            } else say("Сэр, приложение не найдено.")
-        } else askCore(phrase)
+
+        if (launchIntent != null) {
+            try {
+                startActivity(launchIntent)
+                say("Открываю приложение, сэр.")
+            } catch (_: Exception) {
+                say("Сэр, Android не разрешил открыть приложение из фона. Повторите команду при открытом JARVIS.")
+            }
+        } else if (commandMatch != null) {
+            say("Сэр, не нашёл приложение «\$appName». Возможно, оно не установлено.")
+        } else {
+            askCore(phrase)
+        }
     }
 
     private fun askCore(message: String) {
