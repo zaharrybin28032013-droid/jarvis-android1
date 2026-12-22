@@ -46,7 +46,7 @@ private data class ChatLine(val fromUser: Boolean, val text: String)
 private fun JarvisScreen(activity: Activity) {
     val lines = remember { mutableStateListOf(ChatLine(false, "С возвращением, сэр. JARVIS AI на связи.")) }
     var input by remember { mutableStateOf("") }
-    var server by remember { mutableStateOf("http://10.0.2.2:3000") }
+    var server by remember { mutableStateOf("https://jarvis-android1-1.onrender.com") }
     var busy by remember { mutableStateOf(false) }
     val worker = remember { Executors.newSingleThreadExecutor() }
 
