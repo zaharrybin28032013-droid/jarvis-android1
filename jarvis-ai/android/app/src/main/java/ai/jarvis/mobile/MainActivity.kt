@@ -50,12 +50,10 @@ private fun JarvisScreen(activity: Activity) {
     var server by remember { mutableStateOf("https://jarvis-android1-1.onrender.com") }
     var busy by remember { mutableStateOf(false) }
     val worker = remember { Executors.newSingleThreadExecutor() }
-    val tts = remember { TextToSpeech(activity) { status ->
-        if (status == TextToSpeech.SUCCESS) {
-            ttsLanguageReady = true
-        }
-    } }
     var ttsLanguageReady by remember { mutableStateOf(false) }
+    val tts = remember { TextToSpeech(activity) { status ->
+        if (status == TextToSpeech.SUCCESS) ttsLanguageReady = true
+    } }
     LaunchedEffect(tts, ttsLanguageReady) {
         if (ttsLanguageReady) tts.language = Locale("ru", "RU")
     }
