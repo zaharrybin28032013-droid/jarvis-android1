@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -31,6 +32,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     private var pendingSpeech: String? = null
     private var restartRunnable: Runnable? = null
     private var commandTimeout: Runnable? = null
+    private var speechPauseUntil = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -66,6 +68,11 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
 
     private fun startRecognition() {
         if (restarting) return
+        val pauseRemaining = speechPauseUntil - SystemClock.elapsedRealtime()
+        if (pauseRemaining > 0) {
+            scheduleRestart(pauseRemaining + 180)
+            return
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             scheduleRestart(5000)
             return
@@ -226,6 +233,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun say(text: String) {
+        speechPauseUntil = maxOf(speechPauseUntil, SystemClock.elapsedRealtime() + maxOf(850L, text.length * 55L))
         if (ready) speakNow(text) else pendingSpeech = text
     }
 
