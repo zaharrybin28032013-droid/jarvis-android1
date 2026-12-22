@@ -60,10 +60,13 @@ private fun JarvisScreen(activity: Activity) {
     fun openTarget(command: String): Boolean {
         val q = command.lowercase(Locale.ROOT)
         val packageNames = when {
-            listOf("камер", "camera").any(q::contains) -> listOf("com.android.camera2", "com.sec.android.app.camera")
-            listOf("яндекс карты", "карты", "maps").any(q::contains) -> listOf("ru.yandex.yandexmaps", "com.google.android.apps.maps")
-            listOf("вк музыка", "вконтакте", "музык").any(q::contains) -> listOf("com.vkontakte.android")
-            listOf("браузер", "интернет", "яндекс").any(q::contains) -> listOf("com.yandex.browser", "com.android.chrome")
+            listOf("камер", "camera").any { q.contains(it) } -> listOf("com.android.camera2", "com.sec.android.app.camera")
+            listOf("яндекс карты", "карты", "maps").any { q.contains(it) } -> listOf("ru.yandex.yandexmaps", "com.google.android.apps.maps")
+            listOf("вк музыка", "вконтакте", "vk").any { q.contains(it) } -> listOf("com.vkontakte.android")
+            listOf("youtube", "ютуб").any { q.contains(it) } -> listOf("com.google.android.youtube")
+            listOf("telegram", "телеграм").any { q.contains(it) } -> listOf("org.telegram.messenger")
+            listOf("whatsapp", "ватсап").any { q.contains(it) } -> listOf("com.whatsapp")
+            listOf("браузер", "интернет", "яндекс", "chrome").any { q.contains(it) } -> listOf("com.yandex.browser", "com.android.chrome")
             listOf("настройки", "settings").any(q::contains) -> emptyList()
             else -> return false
         }
