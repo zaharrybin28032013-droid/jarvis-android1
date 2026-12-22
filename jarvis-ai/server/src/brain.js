@@ -18,7 +18,8 @@ export function normalizeQuestion(value) {
 export function resolveSearchQuery(question, history = []) {
   if (!FOLLOW_UP.test(question) || history.length === 0) return question;
   const previous = history[history.length - 1]?.question;
-  return previous ? `${previous}. Уточняющий вопрос: ${question}` : question;
+  // Keep vague follow-ups anchored to the prior topic; extra words can mislead search.
+  return previous || question;
 }
 
 function rememberTurn(sessionId, question, reply) {
