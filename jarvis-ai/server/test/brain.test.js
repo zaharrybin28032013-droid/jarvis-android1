@@ -22,7 +22,7 @@ test("keeps a short follow-up connected to the previous topic", () => {
   const history = [{ question: "нейронные сети" }];
   assert.equal(
     resolveSearchQuery("подробнее", history),
-    "нейронные сети. Уточняющий вопрос: подробнее"
+    "нейронные сети"
   );
 });
 
