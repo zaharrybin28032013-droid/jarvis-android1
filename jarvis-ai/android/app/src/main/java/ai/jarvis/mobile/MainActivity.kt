@@ -17,12 +17,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -270,14 +263,14 @@ private fun JarvisScreen(activity: ComponentActivity) {
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1D536B))
                     ) {
                         Column(Modifier.padding(14.dp)) {
-                            Text("JARVIS 2.0  /  SYSTEM STATUS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Text("JARVIS  /  SYSTEM STATUS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                             Spacer(Modifier.height(6.dp))
                             Text("Локальные навыки: время • дата • вычисления", color = Color(0xFFB7CAD6), fontSize = 11.sp)
                             Text("Голосовой режим и запуск приложений доступны отдельно.", color = Color(0xFF718B9D), fontSize = 10.sp)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("CORE 2.0  •  ANDROID", color = Color(0xFF496276), fontSize = 9.sp, letterSpacing = 2.sp)
+                    Text("JARVIS CORE  •  ANDROID", color = Color(0xFF496276), fontSize = 9.sp, letterSpacing = 2.sp)
                     Spacer(Modifier.height(12.dp))
                 }
             } else {
@@ -321,22 +314,17 @@ private fun JarvisScreen(activity: ComponentActivity) {
 
 @Composable
 private fun ArcReactor() {
-    val transition = rememberInfiniteTransition(label = "reactor")
-    val rotation by transition.animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Restart),
-        label = "reactorRotation"
-    )
     Box(Modifier.size(224.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(218.dp).graphicsLayer { rotationZ = -rotation }.border(1.dp, Cyan.copy(alpha = 0.22f), CircleShape).background(Brush.radialGradient(listOf(Color(0xFF164D69), Color(0xFF071421), Deep)), CircleShape))
-        Box(Modifier.size(190.dp).graphicsLayer { rotationZ = rotation }.border(2.dp, Color(0xFF49CFFF), CircleShape), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(174.dp).border(1.dp, Color(0xFF237B9A), CircleShape)) {
-            Box(Modifier.size(132.dp).border(1.dp, Color(0xFF7CEBFF), CircleShape).background(Color(0xFF0A2D43), CircleShape), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(82.dp).background(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFF43DFFF), Color(0xFF08749F))), CircleShape))
+        Box(Modifier.size(218.dp).border(1.dp, Cyan.copy(alpha = 0.22f), CircleShape).background(Brush.radialGradient(listOf(Color(0xFF164D69), Color(0xFF071421), Deep)), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(190.dp).border(2.dp, Color(0xFF49CFFF), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(174.dp).border(1.dp, Color(0xFF237B9A), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(132.dp).border(1.dp, Color(0xFF7CEBFF), CircleShape).background(Color(0xFF0A2D43), CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(82.dp).background(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFF43DFFF), Color(0xFF08749F))), CircleShape))
+                    }
+                }
             }
-            }
+            Text("✦", color = Color.White.copy(alpha = 0.9f), fontSize = 24.sp)
         }
-        Text("✦", color = Color.White.copy(alpha = 0.9f), fontSize = 24.sp)
     }
 }
 
