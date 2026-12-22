@@ -50,7 +50,7 @@ async function readJson(req) {
 const server = http.createServer(async (req, res) => {
   const path = new URL(req.url || "/", "http://localhost").pathname;
   if (req.method === "GET" && path === "/health") {
-    return send(res, 200, { ok: true, service: "JARVIS AI prototype", engine: "jarvis-rule-core-0.1" });
+    return send(res, 200, { ok: true, service: "JARVIS AI", engine: "jarvis-core-0.2" });
   }
   if (req.method !== "POST" || path !== "/chat") return send(res, 404, { error: "Not found" });
   if (APP_TOKEN && req.headers["x-jarvis-token"] !== APP_TOKEN) return send(res, 401, { error: "Unauthorized" });
@@ -63,7 +63,10 @@ const server = http.createServer(async (req, res) => {
     if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 4000) {
       return send(res, 400, { error: "message must be a non-empty string up to 4000 characters" });
     }
-    const result = await answerMessage(body.message);
+    if (body.sessionId !== undefined && (typeof body.sessionId !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/u.test(body.sessionId))) {
+      return send(res, 400, { error: "sessionId must contain 1-64 letters, numbers, underscores or hyphens" });
+    }
+    const result = await answerMessage(body.message, { sessionId: body.sessionId });
     return send(res, 200, result);
   } catch (error) {
     const status = error.status || 502;
@@ -71,6 +74,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`JARVIS AI prototype listening on port ${PORT}`);
+server.listen(PORT, "127.0.0.1", () => {
+  console.log(`JARVIS AI core 0.2 listening on http://127.0.0.1:${PORT}`);
 });
