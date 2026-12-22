@@ -11,13 +11,32 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:allowBackup="false" android:label="JARVIS AI" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="true">
+    <application
+        android:allowBackup="false"
+        android:label="JARVIS AI"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:usesCleartextTraffic="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <service android:name=".JarvisVoiceService" android:exported="false" android:foregroundServiceType="microphone" />
+        <service
+            android:name=".JarvisVoiceService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <service
+            android:name=".JarvisOfflineTileService"
+            android:label="JARVIS Offline"
+            android:icon="@drawable/ic_jarvis_tile"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
