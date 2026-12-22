@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,6 +50,16 @@ private fun JarvisScreen(activity: Activity) {
     var server by remember { mutableStateOf("https://jarvis-android1-1.onrender.com") }
     var busy by remember { mutableStateOf(false) }
     val worker = remember { Executors.newSingleThreadExecutor() }
+    val tts = remember { TextToSpeech(activity) { status ->
+        if (status == TextToSpeech.SUCCESS) {
+            ttsLanguageReady = true
+        }
+    } }
+    var ttsLanguageReady by remember { mutableStateOf(false) }
+    LaunchedEffect(tts, ttsLanguageReady) {
+        if (ttsLanguageReady) tts.language = Locale("ru", "RU")
+    }
+    DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown(); worker.shutdown() } }
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -119,6 +130,7 @@ private fun JarvisScreen(activity: Activity) {
             }
         activity.runOnUiThread {
                 lines.add(ChatLine(false, responseText))
+                if (ttsLanguageReady) tts.speak(responseText, TextToSpeech.QUEUE_FLUSH, null, "jarvis-reply")
                 busy = false
             }
         }
