@@ -14,6 +14,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +72,19 @@ private fun JarvisScreen(activity: ComponentActivity) {
     val worker = remember { Executors.newSingleThreadExecutor() }
     var ttsLanguageReady by remember { mutableStateOf(false) }
     val tts = remember { TextToSpeech(activity) { status -> if (status == TextToSpeech.SUCCESS) ttsLanguageReady = true } }
-    LaunchedEffect(tts, ttsLanguageReady) { if (ttsLanguageReady) tts.language = Locale("ru", "RU") }
+    LaunchedEffect(tts, ttsLanguageReady) {
+        if (ttsLanguageReady) {
+            tts.language = Locale("ru", "RU")
+            tts.setPitch(0.88f)
+            tts.setSpeechRate(0.94f)
+            val maleVoice = tts.voices?.firstOrNull { voice ->
+                voice.locale.language == "ru" &&
+                    (voice.name.contains("male", ignoreCase = true) ||
+                     voice.features.any { it.contains("gender=male", ignoreCase = true) })
+            }
+            if (maleVoice != null) tts.voice = maleVoice
+        }
+    }
     DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown(); worker.shutdown() } }
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -129,6 +149,12 @@ private fun JarvisScreen(activity: ComponentActivity) {
         input = ""
         lines.add(ChatLine(true, text))
         if (openTarget(text)) return
+        val localReply = OfflineBrain.replyOrNull(text)
+        if (localReply != null) {
+            lines.add(ChatLine(false, localReply))
+            if (ttsLanguageReady) tts.speak(localReply, TextToSpeech.QUEUE_FLUSH, null, "jarvis-local")
+            return
+        }
         val offlineMode = activity.getSharedPreferences(JarvisOfflineTileService.PREFS, android.content.Context.MODE_PRIVATE)
             .getBoolean(JarvisOfflineTileService.KEY_OFFLINE, false)
         busy = true
@@ -172,7 +198,14 @@ private fun JarvisScreen(activity: ComponentActivity) {
             }
         ) { padding ->
             if (page == 0) {
-                Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF071523), Deep, Color(0xFF02070D))))
+                        .verticalScroll(rememberScrollState())
+                        .padding(padding)
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Spacer(Modifier.height(20.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -202,8 +235,21 @@ private fun JarvisScreen(activity: ComponentActivity) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text("После активации JARVIS слушает ключевую фразу «Джарвис» даже при свёрнутом приложении. Для работы нужен микрофон и интернет.", color = Color(0xFF6F8799), fontSize = 10.sp, lineHeight = 15.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("CORE 0.3  •  ANDROID", color = Color(0xFF496276), fontSize = 9.sp, letterSpacing = 2.sp)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFF0A1B2A),
+                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF1D536B))
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text("JARVIS 2.0  /  SYSTEM STATUS", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Локальные навыки: время • дата • вычисления", color = Color(0xFFB7CAD6), fontSize = 11.sp)
+                            Text("Голосовой режим и запуск приложений доступны отдельно.", color = Color(0xFF718B9D), fontSize = 10.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text("CORE 2.0  •  ANDROID", color = Color(0xFF496276), fontSize = 9.sp, letterSpacing = 2.sp)
                     Spacer(Modifier.height(12.dp))
                 }
             } else {
@@ -247,11 +293,19 @@ private fun JarvisScreen(activity: ComponentActivity) {
 
 @Composable
 private fun ArcReactor() {
-    Box(Modifier.size(204.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(200.dp).border(2.dp, Cyan.copy(alpha = 0.55f), CircleShape).background(Brush.radialGradient(listOf(Color(0xFF164D69), Color(0xFF071421), Deep)), CircleShape))
-        Box(Modifier.size(164.dp).border(2.dp, Color(0xFF49CFFF), CircleShape), contentAlignment = Alignment.Center) {
+    val transition = rememberInfiniteTransition(label = "reactor")
+    val rotation by transition.animateFloat(
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Restart),
+        label = "reactorRotation"
+    )
+    Box(Modifier.size(224.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(218.dp).graphicsLayer { rotationZ = -rotation }.border(1.dp, Cyan.copy(alpha = 0.22f), CircleShape).background(Brush.radialGradient(listOf(Color(0xFF164D69), Color(0xFF071421), Deep)), CircleShape))
+        Box(Modifier.size(190.dp).graphicsLayer { rotationZ = rotation }.border(2.dp, Color(0xFF49CFFF), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(174.dp).border(1.dp, Color(0xFF237B9A), CircleShape)) {
             Box(Modifier.size(132.dp).border(1.dp, Color(0xFF7CEBFF), CircleShape).background(Color(0xFF0A2D43), CircleShape), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(82.dp).background(Brush.radialGradient(listOf(Color(0xFFE4FFFF), Color(0xFF43DFFF), Color(0xFF08749F))), CircleShape))
+                Box(Modifier.size(82.dp).background(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFF43DFFF), Color(0xFF08749F))), CircleShape))
+            }
             }
         }
         Text("✦", color = Color.White.copy(alpha = 0.9f), fontSize = 24.sp)
