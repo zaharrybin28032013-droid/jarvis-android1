@@ -108,6 +108,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
                             if (!waitingForCommand && containsWakeWord(partial)) {
                                 wakeDetectedInCurrentRecognition = true
                                 activateWake()
+                                try { recognizer?.stopListening() } catch (_: Exception) {}
                             }
                         }
                         override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
@@ -137,11 +138,11 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
 
     private fun containsWakeWord(value: String): Boolean {
         val normalized = value.lowercase(Locale.ROOT)
-        return normalized.contains("джарвис") || normalized.contains("джарвес")
+        return normalized.contains("джарвис") || normalized.contains("джарвес") || normalized.contains("jarvis")
     }
 
     private fun removeWakeWord(value: String): String =
-        value.replace(Regex("(?i).*?(джарвис|джарвес)[, ]*"), "").trim()
+        value.replace(Regex("(?i).*?(джарвис|джарвес|jarvis)[, ]*"), "").trim()
 
     private fun activateWake() {
         waitingForCommand = true
