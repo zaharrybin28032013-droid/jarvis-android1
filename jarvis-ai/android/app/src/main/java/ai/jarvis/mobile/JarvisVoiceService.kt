@@ -58,6 +58,14 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             tts?.language = Locale("ru", "RU")
+            tts?.setPitch(0.88f)
+            tts?.setSpeechRate(0.94f)
+            val maleVoice = tts?.voices?.firstOrNull { voice ->
+                voice.locale.language == "ru" &&
+                    (voice.name.contains("male", ignoreCase = true) ||
+                     voice.features.any { it.contains("gender=male", ignoreCase = true) })
+            }
+            if (maleVoice != null) tts?.voice = maleVoice
             ready = true
             pendingSpeech?.let {
                 pendingSpeech = null
@@ -207,6 +215,11 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun askCore(message: String) {
+        val localReply = OfflineBrain.replyOrNull(message)
+        if (localReply != null) {
+            say(localReply)
+            return
+        }
         worker.execute {
             val offline = getSharedPreferences(JarvisOfflineTileService.PREFS, MODE_PRIVATE)
                 .getBoolean(JarvisOfflineTileService.KEY_OFFLINE, false)
