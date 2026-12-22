@@ -129,9 +129,13 @@ private fun JarvisScreen(activity: ComponentActivity) {
         input = ""
         lines.add(ChatLine(true, text))
         if (openTarget(text)) return
+        val offlineMode = activity.getSharedPreferences(JarvisOfflineTileService.PREFS, ComponentActivity.MODE_PRIVATE)
+            .getBoolean(JarvisOfflineTileService.KEY_OFFLINE, false)
         busy = true
         worker.execute {
-            val responseText = try {
+            val responseText = if (offlineMode) {
+                OfflineBrain.reply(text)
+            } else try {
                 val endpoint = server.trim().trimEnd('/') + "/chat"
                 val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
