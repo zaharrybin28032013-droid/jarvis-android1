@@ -91,35 +91,34 @@ private fun JarvisScreen(activity: ComponentActivity) {
     }
 
     fun openTarget(command: String): Boolean {
-        val q = command.lowercase(Locale.ROOT)
-        val packageNames = when {
-            listOf("камер", "camera").any { q.contains(it) } -> listOf("com.sec.android.app.camera", "com.android.camera2")
-            listOf("яндекс карты", "карты", "maps").any { q.contains(it) } -> listOf("ru.yandex.yandexmaps", "com.google.android.apps.maps")
-            listOf("вк музыка", "вконтакте", "vk").any { q.contains(it) } -> listOf("com.vkontakte.android")
-            listOf("youtube", "ютуб").any { q.contains(it) } -> listOf("com.google.android.youtube")
-            listOf("telegram", "телеграм").any { q.contains(it) } -> listOf("org.telegram.messenger")
-            listOf("whatsapp", "ватсап").any { q.contains(it) } -> listOf("com.whatsapp")
-            listOf("браузер", "интернет", "яндекс", "chrome").any { q.contains(it) } -> listOf("com.yandex.browser", "com.android.chrome")
-            listOf("настройки", "settings").any(q::contains) -> emptyList()
-            else -> return false
-        }
-        return try {
-            if (listOf("настройки", "settings").any(q::contains)) {
+        val normalized = command.trim().lowercase(Locale.ROOT)
+        if (listOf("настройки", "settings").any(normalized::contains)) {
+            return try {
                 activity.startActivity(Intent(Settings.ACTION_SETTINGS))
                 lines.add(ChatLine(false, "Открываю настройки, сэр."))
                 true
-            } else if (packageNames.any { pkg ->
-                val intent = activity.packageManager.getLaunchIntentForPackage(pkg)
-                if (intent != null) { activity.startActivity(intent); true } else false
-            }) {
-                lines.add(ChatLine(false, "Открываю приложение, сэр."))
-                true
-            } else {
-                lines.add(ChatLine(false, "Не нашёл подходящее приложение. Проверьте, установлено ли оно."))
+            } catch (_: Exception) {
+                lines.add(ChatLine(false, "Не удалось открыть настройки."))
                 true
             }
+        }
+
+        val match = Regex("^(?:джарвис[, ]*)?(?:пожалуйста\\s+)?(?:открой|открыть|запусти|запустить|включи|открывай)\\s+(.+)$")
+            .find(command.trim())
+        if (match == null) return false
+
+        val appName = match.groupValues[1].trim().trimEnd('.', '!', '?')
+        val launchIntent = AppLauncher.findLaunchIntent(activity, appName)
+        if (launchIntent == null) {
+            lines.add(ChatLine(false, "Сэр, не нашёл приложение «\$appName». Возможно, оно не установлено."))
+            return true
+        }
+        return try {
+            activity.startActivity(launchIntent)
+            lines.add(ChatLine(false, "Открываю \$appName, сэр."))
+            true
         } catch (_: Exception) {
-            lines.add(ChatLine(false, "Не удалось открыть приложение."))
+            lines.add(ChatLine(false, "Сэр, Android не разрешил открыть приложение «\$appName»."))
             true
         }
     }
