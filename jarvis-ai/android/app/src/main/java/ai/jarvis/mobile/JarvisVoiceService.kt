@@ -30,6 +30,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         createChannel()
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
@@ -69,11 +70,11 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
                         override fun onRmsChanged(rmsdB: Float) {}
                         override fun onBufferReceived(buffer: ByteArray?) {}
                         override fun onEndOfSpeech() {}
-                        override fun onError(error: Int) { scheduleRestart(1000) }
+                        override fun onError(error: Int) { scheduleRestart(1100) }
                         override fun onResults(results: android.os.Bundle?) {
                             val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                             handlePhrase(phrase)
-                            scheduleRestart(700)
+                            scheduleRestart(if (waitingForCommand) 1800 else 700)
                         }
                         override fun onPartialResults(partialResults: android.os.Bundle?) {}
                         override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
@@ -89,7 +90,6 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun scheduleRestart(delay: Long) {
-        handler.removeCallbacksAndMessages(null)
         handler.postDelayed({ startRecognition() }, delay)
     }
 
@@ -121,9 +121,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
                 try { startActivity(launch); say("Выполняю, сэр.") }
                 catch (_: Exception) { say("Сэр, Android не разрешил открыть приложение из фона. Повторите команду при открытом JARVIS.") }
             } else say("Сэр, приложение не найдено.")
-        } else {
-            askCore(phrase)
-        }
+        } else askCore(phrase)
     }
 
     private fun askCore(message: String) {
@@ -158,6 +156,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        running = false
         handler.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         tts?.stop()
@@ -169,6 +168,8 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        @Volatile var running: Boolean = false
+            private set
         const val ACTION_STOP = "ai.jarvis.mobile.STOP_VOICE"
         private const val CHANNEL = "jarvis_voice"
         private const val NOTIFICATION_ID = 4201
