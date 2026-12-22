@@ -93,7 +93,7 @@ class JarvisVoiceService : Service(), TextToSpeech.OnInitListener {
                                 val remainder = removeWakeWord(phrase)
                                 if (remainder.isNotBlank() && waitingForCommand) {
                                     waitingForCommand = false
-                                    handler.removeCallbacks(commandTimeout ?: Runnable {})
+                                    commandTimeout?.let(handler::removeCallbacks)
                                     handleCommand(remainder)
                                 }
                             } else {
