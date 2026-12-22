@@ -110,15 +110,15 @@ private fun JarvisScreen(activity: ComponentActivity) {
         val appName = match.groupValues[1].trim().trimEnd('.', '!', '?')
         val launchIntent = AppLauncher.findLaunchIntent(activity, appName)
         if (launchIntent == null) {
-            lines.add(ChatLine(false, "Сэр, не нашёл приложение «\$appName». Возможно, оно не установлено."))
+            lines.add(ChatLine(false, "Сэр, не нашёл приложение «$appName». Возможно, оно не установлено."))
             return true
         }
         return try {
             activity.startActivity(launchIntent)
-            lines.add(ChatLine(false, "Открываю \$appName, сэр."))
+            lines.add(ChatLine(false, "Открываю $appName, сэр."))
             true
         } catch (_: Exception) {
-            lines.add(ChatLine(false, "Сэр, Android не разрешил открыть приложение «\$appName»."))
+            lines.add(ChatLine(false, "Сэр, Android не разрешил открыть приложение «$appName»."))
             true
         }
     }
@@ -129,7 +129,7 @@ private fun JarvisScreen(activity: ComponentActivity) {
         input = ""
         lines.add(ChatLine(true, text))
         if (openTarget(text)) return
-        val offlineMode = activity.getSharedPreferences(JarvisOfflineTileService.PREFS, ComponentActivity.MODE_PRIVATE)
+        val offlineMode = activity.getSharedPreferences(JarvisOfflineTileService.PREFS, android.content.Context.MODE_PRIVATE)
             .getBoolean(JarvisOfflineTileService.KEY_OFFLINE, false)
         busy = true
         worker.execute {
