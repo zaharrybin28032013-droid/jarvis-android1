@@ -3,6 +3,7 @@ package ai.jarvis.mobile
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
@@ -52,6 +53,13 @@ private val Deep = Color(0xFF050D18)
 private val Panel = Color(0xFF0D1D2D)
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        if (Settings.canDrawOverlays(this) && JarvisVoiceService.running) {
+            startService(Intent(this, JarvisVoiceService::class.java).setAction(JarvisVoiceService.ACTION_SHOW_OVERLAY))
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { JarvisScreen(this) }
@@ -233,6 +241,25 @@ private fun JarvisScreen(activity: ComponentActivity) {
                         Spacer(Modifier.width(10.dp))
                         Text(if (voiceActive) "ВЫКЛЮЧИТЬ ФОНОВОЙ РЕЖИМ" else "ВКЛЮЧИТЬ ФОНОВЫЙ РЕЖИМ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            if (Settings.canDrawOverlays(activity)) {
+                                activity.startService(Intent(activity, JarvisVoiceService::class.java).setAction(JarvisVoiceService.ACTION_SHOW_OVERLAY))
+                                lines.add(ChatLine(false, "Плавающая кнопка JARVIS активирована, сэр."))
+                            } else {
+                                val overlaySettings = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName))
+                                try { activity.startActivity(overlaySettings) } catch (_: Exception) { lines.add(ChatLine(false, "Не удалось открыть настройки плавающего окна.")) }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+                    ) {
+                        Text(if (Settings.canDrawOverlays(activity)) "ВКЛЮЧИТЬ ПЛАВАЮЩУЮ КНОПКУ J" else "РАЗРЕШИТЬ ПЛАВАЮЩЕЕ ОКНО", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Плавающая кнопка остаётся поверх других приложений. При активном окне Android разрешает JARVIS запускать приложения по команде.", color = Color(0xFF6F8799), fontSize = 10.sp, lineHeight = 15.sp)
                     Spacer(Modifier.height(10.dp))
                     Text("После активации JARVIS слушает ключевую фразу «Джарвис» даже при свёрнутом приложении. Для работы нужен микрофон и интернет.", color = Color(0xFF6F8799), fontSize = 10.sp, lineHeight = 15.sp)
                     Surface(
